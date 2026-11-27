@@ -15,6 +15,44 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
     let currentSortBy = 'address'; // 기본: 깔끔한 주소순!
     let enteredPin = '';
 
+    // 🎨 컬러 상단 고정(1팀/2팀/3팀) 테마 설정
+    const PIN_TEAMS = {
+      blue: {
+        id: 'blue',
+        name: '1팀(블루)',
+        badgeText: '🔵 1팀 고정',
+        bg: '#2563eb',
+        textColor: '#ffffff',
+        borderColor: '#1d4ed8',
+        cardBg: '#eff6ff',
+        lightBorder: '#93c5fd',
+        lightText: '#1e40af'
+      },
+      green: {
+        id: 'green',
+        name: '2팀(그린)',
+        badgeText: '🟢 2팀 고정',
+        bg: '#059669',
+        textColor: '#ffffff',
+        borderColor: '#047857',
+        cardBg: '#ecfdf5',
+        lightBorder: '#a7f3d0',
+        lightText: '#065f46'
+      },
+      orange: {
+        id: 'orange',
+        name: '3팀(오렌지)',
+        badgeText: '🟠 3팀 고정',
+        bg: '#ea580c',
+        textColor: '#ffffff',
+        borderColor: '#c2410c',
+        cardBg: '#fff7ed',
+        lightBorder: '#fed7aa',
+        lightText: '#9a3412'
+      }
+    };
+    const PIN_CYCLE = ['', 'blue', 'green', 'orange']; // 클릭 순환: 해제 -> 1팀 -> 2팀 -> 3팀 -> 해제
+
     function setSortBy(mode) {
       currentSortBy = mode;
       renderApp();
@@ -53,7 +91,8 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
             tenantName: item.tenantName || '',
             tenantPhone: item.tenantPhone || '',
             propMemo: item.propMemo || '',
-            isPinned: item.isPinned === true || item.needsSettlement === true
+            pinColor: item.pinColor || (item.isPinned || item.needsSettlement ? 'blue' : ''),
+            isPinned: !!(item.pinColor || item.isPinned || item.needsSettlement)
           }));
         }
         const sh = localStorage.getItem(STORAGE_KEY_SHOWINGS);
@@ -500,11 +539,6 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
 
       // Filter properties
       let list = properties.filter(p => {
-        // 특정 손님이 선택되어 있고 '담긴 집만 보기' 모드일 때만 필터링
-        if (currentSession && isFilteringSessionOnly) {
-          if (!currentSession.propertyIds.includes(p.id)) return false;
-        }
-
         if (currentDongFilter === 'ARCHIVED') {
           if (!p.isArchived) return false;
         } else {
@@ -525,24 +559,6 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       if (list.length === 0) {
         const activeCount = properties.filter(p => !p.isArchived).length;
         const countEl = document.getElementById('propCount');
-        if (currentSession && isFilteringSessionOnly) {
-          countEl.innerHTML = `🛒 <b style="color:#2563eb;">${escapeHtml(currentSession.phone)}</b> 손님 바구니: <b>0곳 담김</b>`;
-          container.innerHTML = `
-            <div style="text-align:center; padding: 36px 16px; background:#eff6ff; border-radius:16px; border:1.5px dashed #93c5fd; margin-top:8px;">
-              <div style="font-size:36px; margin-bottom:8px;">🛒</div>
-              <h3 style="font-size:16px; font-weight:800; color:#1e40af; margin-bottom:6px;">
-                [${escapeHtml(currentSession.phone)}] 손님 장바구니가 아직 비어 있습니다
-              </h3>
-              <p style="font-size:13px; color:#475569; line-height:1.5; margin-bottom:16px;">
-                아래 <b>[전체 매물 둘러보며 담기]</b> 버튼을 누르면, 모든 집 카드 옆에 <b>[🛒 담기]</b> 버튼이 표시됩니다!
-              </p>
-              <button type="button" onclick="toggleSessionFilterMode(false)" style="background:#2563eb; color:white; border:none; padding:11px 20px; border-radius:10px; font-size:14px; font-weight:800; cursor:pointer; box-shadow:0 3px 8px rgba(37,99,235,0.25);">
-                🛒 전체 매물 둘러보며 담기
-              </button>
-            </div>
-          `;
-          return;
-        }
         if (currentDongFilter === 'ARCHIVED') {
           countEl.innerHTML = `📦 보관된 매물: <b style="color:#64748b;">0개</b>`;
         } else {
@@ -637,14 +653,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       // Active properties count (excluding archived ones)
       const activeCount = properties.filter(p => !p.isArchived).length;
       const countEl = document.getElementById('propCount');
-      if (currentSession) {
-        const basketCount = currentSession.propertyIds ? currentSession.propertyIds.length : 0;
-        if (isFilteringSessionOnly) {
-          countEl.innerHTML = `🛒 <b style="color:#2563eb;">${escapeHtml(currentSession.phone)}</b> 손님 바구니: <b style="color:#1d4ed8;">${basketCount}곳</b> 담김`;
-        } else {
-          countEl.innerHTML = `🛒 <b style="color:#2563eb;">${escapeHtml(currentSession.phone)}</b> 손님 장바구니 담는 중 (${basketCount}곳 담김)`;
-        }
-      } else if (currentDongFilter === 'ARCHIVED') {
+      if (currentDongFilter === 'ARCHIVED') {
         countEl.innerHTML = `📦 보관된 매물: <b style="color:#64748b;">${list.length}개</b>`;
       } else {
         let countColor = '#2563eb';
@@ -688,12 +697,24 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       }
 
       // Sort Complex List
-      // 0순위: 상단 고정 매물(isPinned / needsSettlement)이 있는 단지 최상단 우선 정렬!
+      // 0순위: 상단 고정 매물(1팀 파랑 > 2팀 초록 > 3팀 주황)이 있는 단지 최상단 우선 정렬!
       complexList.sort((a, b) => {
-        const aHasSettlement = a.props.some(p => p.isPinned || p.needsSettlement);
-        const bHasSettlement = b.props.some(p => p.isPinned || p.needsSettlement);
-        if (aHasSettlement && !bHasSettlement) return -1;
-        if (!aHasSettlement && bHasSettlement) return 1;
+        const getMinPinPriority = (props) => {
+          let minPri = 99;
+          props.forEach(p => {
+            const color = p.pinColor || ((p.isPinned || p.needsSettlement) ? 'blue' : '');
+            if (color === 'blue') minPri = Math.min(minPri, 1);
+            else if (color === 'green') minPri = Math.min(minPri, 2);
+            else if (color === 'orange') minPri = Math.min(minPri, 3);
+          });
+          return minPri;
+        };
+
+        const aPri = getMinPinPriority(a.props);
+        const bPri = getMinPinPriority(b.props);
+        if (aPri !== bPri) {
+          return aPri - bPri;
+        }
 
         if (currentSortBy === 'schedule') {
           const aUp = getNearestUpcomingShowing(a.props);
@@ -750,16 +771,20 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         ` : '';
 
         // 상단 고정 대상 호수 목록 체크
-        const settlementUnits = complex.props.filter(p => p.isPinned || p.needsSettlement);
+        const settlementUnits = complex.props.filter(p => p.pinColor || p.isPinned || p.needsSettlement);
         const hasSettlement = settlementUnits.length > 0;
         const settlementSummaryBadge = hasSettlement ? `
-          <div style="margin-top:6px; display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; background:#ede9fe; border:1px solid #c4b5fd; padding:4px 10px; border-radius:8px;">
-            <span style="font-size:12px; font-weight:800; color:#5b21b6;">📌 상단 고정:</span>
-            ${settlementUnits.map(su => `
-              <button type="button" onclick="focusAndHighlightUnit('${su.id}')" style="background:#ffffff; border:1px solid #a78bfa; color:#6d28d9; font-size:11.5px; font-weight:800; padding:2px 8px; border-radius:5px; cursor:pointer;">
-                👉 ${su.bDong && su.bDong !== '0' ? su.bDong + ' ' : ''}${su.ho || '호수미입력'} 바로가기
-              </button>
-            `).join('')}
+          <div style="margin-top:6px; display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; background:#f8fafc; border:1px solid #cbd5e1; padding:4px 10px; border-radius:8px;">
+            <span style="font-size:12px; font-weight:800; color:#334155;">📌 상담 고정:</span>
+            ${settlementUnits.map(su => {
+              const uColor = su.pinColor || 'blue';
+              const team = PIN_TEAMS[uColor] || PIN_TEAMS.blue;
+              return `
+                <button type="button" onclick="focusAndHighlightUnit('${su.id}')" style="background:${team.cardBg}; border:1px solid ${team.lightBorder}; color:${team.lightText}; font-size:11.5px; font-weight:800; padding:2px 8px; border-radius:5px; cursor:pointer;">
+                  👉 ${su.bDong && su.bDong !== '0' ? su.bDong + ' ' : ''}${su.ho || '호수미입력'} (${team.name.split('(')[0]})
+                </button>
+              `;
+            }).join('')}
           </div>
         ` : '';
 
@@ -860,34 +885,41 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
               </span>
             ` : '';
 
-            const isSettlement = (p.isPinned === true || p.needsSettlement === true);
-            const settlementBadge = isSettlement ? `
-              <button type="button" onclick="toggleSettlementStatus('${p.id}', false)" title="클릭 시 상단 고정 해제" style="display:inline-flex; align-items:center; gap:4px; background:#4f46e5; color:#ffffff; border:1px solid #4338ca; font-size:12px; font-weight:800; padding:3px 9px; border-radius:6px; cursor:pointer; box-shadow:0 2px 5px rgba(79,70,229,0.25);">
-                📌 고정됨 (해제✓)
-              </button>
-            ` : `
-              <button type="button" onclick="toggleSettlementStatus('${p.id}', true)" title="목록 최상단에 고정" style="display:inline-flex; align-items:center; gap:3px; background:#f5f3ff; color:#5b21b6; border:1px solid #ddd6fe; font-size:11.5px; font-weight:700; padding:3px 8px; border-radius:6px; cursor:pointer;">
-                📌 상단 고정
-              </button>
-            `;
+            const activePinColor = p.pinColor || ((p.isPinned || p.needsSettlement) ? 'blue' : '');
+            const isSettlement = !!activePinColor;
+            const currentPinTeam = activePinColor ? PIN_TEAMS[activePinColor] : null;
+
+            let settlementBadge = '';
+            if (currentPinTeam) {
+              settlementBadge = `
+                <button type="button" onclick="togglePinColor('${p.id}')" title="클릭 시 팀 변경 또는 해제 (1팀 ➜ 2팀 ➜ 3팀 ➜ 해제)" style="display:inline-flex; align-items:center; gap:4px; background:${currentPinTeam.bg}; color:${currentPinTeam.textColor}; border:1px solid ${currentPinTeam.borderColor}; font-size:12px; font-weight:800; padding:3px 9px; border-radius:6px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.15);">
+                  ${currentPinTeam.badgeText}
+                </button>
+              `;
+            } else {
+              settlementBadge = `
+                <button type="button" onclick="togglePinColor('${p.id}')" title="목록 최상단에 상담 매물로 고정 (클릭 시 1팀/2팀/3팀 선택)" style="display:inline-flex; align-items:center; gap:3px; background:#f8fafc; color:#475569; border:1px solid #cbd5e1; font-size:11.5px; font-weight:700; padding:3px 8px; border-radius:6px; cursor:pointer;">
+                  📌 상담 고정
+                </button>
+              `;
+            }
+
+            const unitItemBorderColor = currentPinTeam ? currentPinTeam.borderColor : '';
+            const unitItemBg = currentPinTeam ? currentPinTeam.cardBg : '';
 
             html += `
-              <div class="unit-card-item ${isSettlement ? 'is-utility-settlement' : ''}" id="unitCard_${p.id}">
+              <div class="unit-card-item ${isSettlement ? 'is-utility-settlement' : ''}" id="unitCard_${p.id}" style="${isSettlement ? `background:${unitItemBg} !important; border-left:4px solid ${unitItemBorderColor} !important;` : ''}">
                 <!-- Unit Header Row (Ho, Door PW, Schedule badge, Settlement badge) -->
                 <div class="unit-header-row">
                   <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
-                    <span class="unit-ho-tag" style="${isSettlement ? 'background:#ede9fe; color:#4c1d95; border-color:#c4b5fd; font-weight:900;' : (p.ho ? '' : 'background:#eff6ff; color:#1e40af; border-color:#bfdbfe;')}">${p.ho ? `🚪 ${escapeHtml(p.ho)}` : (isRealDong ? `🏢 ${escapeHtml(bDong)}` : '🏢 건물')}</span>
+                    <span class="unit-ho-tag" style="${isSettlement ? `background:${currentPinTeam.cardBg}; color:${currentPinTeam.lightText}; border-color:${currentPinTeam.lightBorder}; font-weight:900;` : (p.ho ? '' : 'background:#eff6ff; color:#1e40af; border-color:#bfdbfe;')}">${p.ho ? `🚪 ${escapeHtml(p.ho)}` : (isRealDong ? `🏢 ${escapeHtml(bDong)}` : '🏢 건물')}</span>
                     ${settlementBadge}
                     ${unitScheduleBadge}
-                    ${renderUnitShowingBasketBtn(p.id)}
                   </div>
                   <div class="unit-door-pw">
                     ${p.ho ? '세대 도어락' : '🔑 공동현관'}: <span>${p.ho ? (p.doorPw || '미등록') : (p.commonPw || p.doorPw || '미등록')}</span>
                   </div>
                 </div>
-
-                <!-- 쇼잉 투어 모드일 때 매물 피드백 빠른 입력창 -->
-                ${renderUnitFeedbackInSession(p.id)}
 
                 <!-- Slim Accordion Toggle Button: 기본 상태는 깔끔하게 접어두고 필요시만 펼치기 -->
                 <button type="button" class="btn-unit-toggle" id="toggleBtn_${p.id}" onclick="toggleUnitDetail('${p.id}')">
@@ -1028,105 +1060,42 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       const barEl = document.getElementById('showingSessionBar');
       if (!barEl) return;
 
-      const activeSessions = showingSessions.filter(s => s.status === 'active');
-
-      let optionsHtml = `<option value="">🏠 전체 매물 보기 (손님 미선택)</option>`;
-      if (activeSessions.length > 0) {
-        activeSessions.forEach(s => {
-          const dateShort = s.date ? s.date.slice(5).replace('-', '/') : '';
-          const phoneShort = s.phone.length > 4 ? s.phone.slice(-4) : s.phone;
-          const namePart = (s.clientName && s.clientName !== '손님') ? ` [${s.clientName}]` : '';
-          const count = s.propertyIds ? s.propertyIds.length : 0;
-          const isSelected = (s.id === activeSessionId) ? 'selected' : '';
-          optionsHtml += `
-            <option value="${s.id}" ${isSelected}>
-              👤 ${dateShort} ${s.time || '14:00'} - ${phoneShort}${namePart} (${count}곳 담김)
-            </option>
-          `;
-        });
+      const pinnedList = properties.filter(p => !p.isArchived && (p.pinColor || p.isPinned || p.needsSettlement));
+      
+      if (pinnedList.length === 0) {
+        barEl.innerHTML = `
+          <div style="width:100%; display:flex; align-items:center; justify-content:space-between; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px 12px; font-size:12px; color:#64748b;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="font-size:14px;">📌</span>
+              <span>상담할 집 카드에서 <b>[📌 상담 고정]</b>을 누르면 팀별(🔵/🟢/🟠)로 맨 위에 모입니다.</span>
+            </div>
+          </div>
+        `;
+        return;
       }
 
-      const isActive = !!activeSessionId;
+      const team1Count = pinnedList.filter(p => (p.pinColor || 'blue') === 'blue').length;
+      const team2Count = pinnedList.filter(p => p.pinColor === 'green').length;
+      const team3Count = pinnedList.filter(p => p.pinColor === 'orange').length;
 
       barEl.innerHTML = `
-        <div class="showing-select-wrap">
-          <select class="showing-dropdown-select ${isActive ? 'is-active-session' : ''}" onchange="onSessionSelectChange(this.value)">
-            ${optionsHtml}
-          </select>
-          <span class="showing-select-arrow">▼</span>
+        <div style="width:100%; display:flex; align-items:center; justify-content:space-between; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:10px; padding:7px 12px; box-shadow:0 1px 4px rgba(0,0,0,0.04); gap:6px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span style="font-size:12.5px; font-weight:800; color:#1e293b;">📌 상담 진행:</span>
+            ${team1Count > 0 ? `<span style="background:#2563eb; color:#fff; font-size:11.5px; font-weight:800; padding:2px 7px; border-radius:12px;">🔵 1팀 ${team1Count}곳</span>` : ''}
+            ${team2Count > 0 ? `<span style="background:#059669; color:#fff; font-size:11.5px; font-weight:800; padding:2px 7px; border-radius:12px;">🟢 2팀 ${team2Count}곳</span>` : ''}
+            ${team3Count > 0 ? `<span style="background:#ea580c; color:#fff; font-size:11.5px; font-weight:800; padding:2px 7px; border-radius:12px;">🟠 3팀 ${team3Count}곳</span>` : ''}
+          </div>
+          <button type="button" onclick="clearAllPins()" style="background:#f1f5f9; color:#dc2626; border:1px solid #fca5a5; font-size:11.5px; font-weight:800; padding:3px 8px; border-radius:6px; cursor:pointer;" title="고정된 모든 매물 해제">
+            ✕ 전체 해제
+          </button>
         </div>
-        <button type="button" class="btn-new-showing-tag" onclick="openNewShowingSessionModal()" title="새로운 손님 등록">
-          <span>👤➕</span>
-          <span>손님 등록</span>
-        </button>
       `;
-    }
-
-    function onSessionSelectChange(val) {
-      if (!val) {
-        setActiveSession(null);
-      } else {
-        setActiveSession(val);
-      }
     }
 
     function renderShowingActiveBanner() {
       const container = document.getElementById('showingActiveBannerContainer');
-      if (!container) return;
-
-      if (!activeSessionId) {
-        container.innerHTML = '';
-        return;
-      }
-
-      const session = showingSessions.find(s => s.id === activeSessionId);
-      if (!session) {
-        activeSessionId = null;
-        container.innerHTML = '';
-        return;
-      }
-
-      const count = session.propertyIds ? session.propertyIds.length : 0;
-      const phoneShort = session.phone && session.phone.length > 4 ? session.phone.slice(-4) : session.phone;
-      const statusText = isFilteringSessionOnly ? '담긴 집만 보는 중' : '전체 둘러보는 중';
-
-      container.innerHTML = `
-        <div class="showing-active-banner">
-          <!-- 1층: 시원하고 큼직한 손님 정보 & 상태 요약 -->
-          <div class="showing-active-banner-top">
-            <div class="showing-active-banner-title">
-              <span>🛒</span>
-              <span><b>${escapeHtml(phoneShort)}</b> 손님 장바구니 <span style="font-size:14px; opacity:0.9; font-weight:700;">(${count}곳 담김)</span></span>
-            </div>
-            <div style="font-size:11.5px; opacity:0.85; font-weight:700;">
-              ${statusText}
-            </div>
-          </div>
-          ${session.memo ? `<div style="font-size:12px; opacity:0.95; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📝 ${escapeHtml(session.memo)}</div>` : ''}
-
-          <!-- 2층: 대표님이 제안해주신 직관적인 4버튼 가로 정렬 바 -->
-          <div class="showing-active-banner-actions">
-            ${isFilteringSessionOnly ? `
-              <button type="button" class="btn-banner-action mode-toggle" onclick="toggleSessionFilterMode(false)" title="전체 매물 둘러보며 장바구니에 담기">
-                ➕ 매물담기
-              </button>
-            ` : `
-              <button type="button" class="btn-banner-action mode-toggle" onclick="toggleSessionFilterMode(true)" title="이 손님에게 담긴 집만 보기">
-                📋 담긴집만
-              </button>
-            `}
-            <button type="button" class="btn-banner-action finish" onclick="finishShowingSession('${session.id}')" title="안내 완료 후 보관함으로 이동">
-              🏁 완료·보관
-            </button>
-            <button type="button" class="btn-banner-action close-view" onclick="setActiveSession(null)" title="손님 배너 닫고 전체 매물 보기">
-              ✕ 닫기
-            </button>
-            <button type="button" class="btn-banner-action delete-sess" onclick="deleteShowingSession('${session.id}')" title="이 손님 장바구니 영구 삭제">
-              🗑️ 삭제
-            </button>
-          </div>
-        </div>
-      `;
+      if (container) container.innerHTML = '';
     }
 
     function togglePropertyInActiveSession(propId) {
@@ -1310,20 +1279,65 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       showToast(`🔄 [${session.phone} 손님]이 다시 활성화되었습니다!`);
     }
 
-    /* 상단 고정 토글 및 포커스 이동 기능 */
-    function toggleSettlementStatus(propId, targetStatus) {
+    /* 컬러 상단 고정 토글 및 전체 해제 기능 */
+    function togglePinColor(propId, specificColor) {
       const p = properties.find(item => item.id === propId);
       if (!p) return;
-      const willPin = (targetStatus !== undefined) ? targetStatus : !(p.isPinned || p.needsSettlement);
-      p.isPinned = willPin;
-      p.needsSettlement = willPin; // 하위 호환성 유지
+
+      const currentColor = p.pinColor || ((p.isPinned || p.needsSettlement) ? 'blue' : '');
+      let nextColor = '';
+
+      if (specificColor !== undefined) {
+        nextColor = specificColor;
+      } else {
+        // 순환: 해제 -> blue(1팀) -> green(2팀) -> orange(3팀) -> 해제
+        const currentIndex = PIN_CYCLE.indexOf(currentColor);
+        const nextIndex = (currentIndex + 1) % PIN_CYCLE.length;
+        nextColor = PIN_CYCLE[nextIndex];
+      }
+
+      p.pinColor = nextColor;
+      p.isPinned = !!nextColor;
+      p.needsSettlement = !!nextColor; // 하위 호환성 유지
+
       saveData();
       renderApp();
-      if (willPin) {
-        showToast(`📌 [${p.ho || '해당 물건'}] 목록 최상단에 고정되었습니다!`);
+
+      if (nextColor) {
+        const teamInfo = PIN_TEAMS[nextColor];
+        showToast(`📌 [${p.ho || '해당 물건'}] ${teamInfo ? teamInfo.name : '상단'}에 고정되었습니다!`);
       } else {
-        showToast(`✅ [${p.ho || '해당 물건'}] 상단 고정이 해제되었습니다.`);
+        showToast(`✅ [${p.ho || '해당 물건'}] 고정이 해제되었습니다.`);
       }
+    }
+
+    // 하위 호환용 toggleSettlementStatus
+    function toggleSettlementStatus(propId, targetStatus) {
+      if (targetStatus === false) {
+        togglePinColor(propId, '');
+      } else {
+        togglePinColor(propId, 'blue');
+      }
+    }
+
+    // 모든 상단 고정 일괄 해제
+    function clearAllPins() {
+      const pinnedList = properties.filter(p => p.pinColor || p.isPinned || p.needsSettlement);
+      if (pinnedList.length === 0) {
+        showToast('고정된 매물이 없습니다.');
+        return;
+      }
+      if (!confirm(`현재 고정된 매물 ${pinnedList.length}건을 모두 해제하시겠습니까?`)) {
+        return;
+      }
+      properties.forEach(p => {
+        p.pinColor = '';
+        p.isPinned = false;
+        p.needsSettlement = false;
+      });
+      saveData();
+      renderApp();
+      showToast('🧹 모든 상단 고정이 해제되었습니다.');
     }
 
     function focusAndHighlightUnit(propId) {
@@ -1621,6 +1635,11 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           p.tenantName = tenantName;
           p.tenantPhone = tenantPhone;
           p.propMemo = propMemo;
+          if (needsSettlement && !p.pinColor) {
+            p.pinColor = 'blue';
+          } else if (!needsSettlement) {
+            p.pinColor = '';
+          }
           p.isPinned = needsSettlement;
           p.needsSettlement = needsSettlement;
 
@@ -1644,7 +1663,10 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       // 신규 물건지 등록
       const newProp = {
         id: 'prop-' + Date.now(),
-        dong, jibun, bDong, ho, building, commonPw, doorPw, ownerName, ownerPhone, tenantName, tenantPhone, propMemo, isPinned: needsSettlement, needsSettlement
+        dong, jibun, bDong, ho, building, commonPw, doorPw, ownerName, ownerPhone, tenantName, tenantPhone, propMemo,
+        pinColor: needsSettlement ? 'blue' : '',
+        isPinned: needsSettlement,
+        needsSettlement
       };
       
       // 같은 지번+동의 다른 호수들이 있으면 공동비번/건물명 자동 동기화
