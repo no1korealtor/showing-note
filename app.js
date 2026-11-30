@@ -91,6 +91,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
             tenantName: item.tenantName || '',
             tenantPhone: item.tenantPhone || '',
             propMemo: item.propMemo || '',
+            isBuildingRep: !!item.isBuildingRep,
             pinColor: item.pinColor || (item.isPinned || item.needsSettlement ? 'blue' : ''),
             isPinned: !!(item.pinColor || item.isPinned || item.needsSettlement)
           }));
@@ -809,6 +810,15 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         // Common building name or fallback
         const complexBuildingName = complex.building || (complex.props.find(p => p.building)?.building || '');
 
+        // 건물 대표 임대인 정보 조회
+        const repProp = complex.props.find(p => p.isBuildingRep && p.ownerPhone);
+        const repBadge = repProp ? `
+          <a href="tel:${repProp.ownerPhone}" class="complex-rep-badge" title="클릭 시 건물 대표 임대인(${escapeHtml(repProp.ownerName || '임대인')}: ${repProp.ownerPhone})에게 바로 전화 연결됩니다" onclick="event.stopPropagation();" style="display:inline-flex; align-items:center; gap:3px; background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; font-size:12px; font-weight:800; padding:2px 7px; border-radius:6px; text-decoration:none; vertical-align:middle; margin-left:4px;">
+            <span>👑 대표: ${escapeHtml(repProp.ownerName || '임대인')}</span>
+            <span style="font-size:11px; color:#2563eb;">📞</span>
+          </a>
+        ` : '';
+
         html += `
           <div class="complex-card ${hasSettlement ? 'has-utility-settlement' : ''}">
             <!-- Complex Top Header (주소 + 건물명 한 줄 통합 & 주소 클릭 시 지도 연동) -->
@@ -821,6 +831,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
                     <span style="text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #94a3b8;">${complex.jibun}</span>
                     ${complexBuildingName ? `<span style="font-size: 15px; font-weight: 800; color: #3b82f6; margin-left: 2px;">(${escapeHtml(complexBuildingName)})</span>` : ''}
                   </a>
+                  ${repBadge}
                   ${complexBadge}
                 </div>
               </div>
@@ -935,7 +946,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
                       <a href="tel:${p.tenantPhone}" class="btn-tenant-call" style="background:#e0f2fe; border:1px solid #bae6fd; border-radius:6px; padding:5px 10px; font-size:12px; font-weight:800; color:#0369a1; text-decoration:none;">📞 세입자(${escapeHtml(p.tenantName || '거주자')}) 통화</a>
                     ` : ''}
                     ${p.ownerPhone ? `
-                      <a href="tel:${p.ownerPhone}" class="btn-owner-call" style="background:#fef3c7; border:1px solid #fde68a; border-radius:6px; padding:5px 10px; font-size:12px; font-weight:800; color:#92400e; text-decoration:none;">📞 ${escapeHtml(p.ownerName || '임대인')} 통화</a>
+                      <a href="tel:${p.ownerPhone}" class="btn-owner-call" style="background:#fef3c7; border:1px solid #fde68a; border-radius:6px; padding:5px 10px; font-size:12px; font-weight:800; color:#92400e; text-decoration:none;">📞 ${p.isBuildingRep ? '👑 대표 ' : ''}${escapeHtml(p.ownerName || '임대인')} 통화</a>
                     ` : ''}
                     ${!p.tenantPhone && !p.ownerPhone ? `<span style="font-size:12px; color:#94a3b8;">등록된 세입자/임대인 연락처 없음</span>` : ''}
                   </div>
@@ -1432,6 +1443,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       document.getElementById('formTenantName').value = '';
       document.getElementById('formTenantPhone').value = '';
       document.getElementById('formPropMemo').value = '';
+      document.getElementById('formIsBuildingRep').checked = false;
       document.getElementById('formNeedsSettlement').checked = false;
       document.getElementById('formDate').value = '';
       document.getElementById('formTime').value = '';
@@ -1524,11 +1536,32 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         if (matched) {
           const commInput = document.getElementById('formCommonPw');
           const bldgInput = document.getElementById('formBuilding');
+          const ownerPhoneInput = document.getElementById('formOwnerPhone');
+          const ownerNameInput = document.getElementById('formOwnerName');
+          const isRepCheckbox = document.getElementById('formIsBuildingRep');
+
           if (!commInput.value && matched.commonPw) {
             commInput.value = matched.commonPw;
           }
           if (!bldgInput.value && matched.building) {
             bldgInput.value = matched.building;
+          }
+
+          // 해당 건물(동/지번)의 대표 임대인 정보 자동완성
+          const repProp = properties.find(p => 
+            p.dong === dong && 
+            p.jibun === jibun && 
+            p.isBuildingRep && 
+            p.ownerPhone
+          );
+          if (repProp) {
+            if (!ownerPhoneInput.value) {
+              ownerPhoneInput.value = repProp.ownerPhone;
+              if (isRepCheckbox) isRepCheckbox.checked = true;
+            }
+            if (!ownerNameInput.value && repProp.ownerName) {
+              ownerNameInput.value = repProp.ownerName;
+            }
           }
         }
       }
@@ -1558,6 +1591,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       document.getElementById('formTenantName').value = p.tenantName || '';
       document.getElementById('formTenantPhone').value = p.tenantPhone || '';
       document.getElementById('formPropMemo').value = p.propMemo || '';
+      document.getElementById('formIsBuildingRep').checked = !!p.isBuildingRep;
       document.getElementById('formNeedsSettlement').checked = (p.isPinned === true || p.needsSettlement === true);
 
       updatePasswordFieldsVisibility();
@@ -1614,6 +1648,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       const doorPw = document.getElementById('formDoorPw').value.trim();
       const ownerName = document.getElementById('formOwnerName').value.trim();
       const ownerPhone = document.getElementById('formOwnerPhone').value.trim();
+      const isBuildingRep = document.getElementById('formIsBuildingRep').checked;
       const tenantName = document.getElementById('formTenantName').value.trim();
       const tenantPhone = document.getElementById('formTenantPhone').value.trim();
       const propMemo = document.getElementById('formPropMemo').value.trim();
@@ -1632,6 +1667,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           p.doorPw = doorPw;
           p.ownerName = ownerName;
           p.ownerPhone = ownerPhone;
+          p.isBuildingRep = isBuildingRep;
           p.tenantName = tenantName;
           p.tenantPhone = tenantPhone;
           p.propMemo = propMemo;
@@ -1642,6 +1678,21 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           }
           p.isPinned = needsSettlement;
           p.needsSettlement = needsSettlement;
+
+          // 만약 건물 대표번호로 설정되었거나 해제된 경우
+          if (isBuildingRep && ownerPhone) {
+            // 같은 동+지번의 다른 매물들 중 대표 플래그가 있다면 이 매물만 대표로 유지하고,
+            // 다른 호수들의 비어있는 임대인 연락처 자동 동기화
+            properties.forEach(other => {
+              if (other.id !== p.id && other.dong === dong && other.jibun === jibun) {
+                other.isBuildingRep = false;
+                if (!other.ownerPhone) {
+                  other.ownerPhone = ownerPhone;
+                  if (!other.ownerName && ownerName) other.ownerName = ownerName;
+                }
+              }
+            });
+          }
 
           // 만약 공동현관 비번이나 건물명을 수정했다면, 같은 지번+동의 다른 호수들에도 동기화 제안/적용
           if (commonPw || building) {
@@ -1663,12 +1714,25 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       // 신규 물건지 등록
       const newProp = {
         id: 'prop-' + Date.now(),
-        dong, jibun, bDong, ho, building, commonPw, doorPw, ownerName, ownerPhone, tenantName, tenantPhone, propMemo,
+        dong, jibun, bDong, ho, building, commonPw, doorPw, ownerName, ownerPhone, isBuildingRep, tenantName, tenantPhone, propMemo,
         pinColor: needsSettlement ? 'blue' : '',
         isPinned: needsSettlement,
         needsSettlement
       };
       
+      // 신규 등록 시 대표번호 설정 처리
+      if (isBuildingRep && ownerPhone) {
+        properties.forEach(other => {
+          if (other.dong === dong && other.jibun === jibun) {
+            other.isBuildingRep = false;
+            if (!other.ownerPhone) {
+              other.ownerPhone = ownerPhone;
+              if (!other.ownerName && ownerName) other.ownerName = ownerName;
+            }
+          }
+        });
+      }
+
       // 같은 지번+동의 다른 호수들이 있으면 공동비번/건물명 자동 동기화
       if (commonPw || building) {
         properties.forEach(other => {

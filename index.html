@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>중개노트 - 공인중개사 현장 수첩</title>
-  <link rel="stylesheet" href="style.css?v=20261127_color_pin">
+  <link rel="stylesheet" href="style.css?v=20261130_rep">
 </head>
 <body>
 
@@ -218,7 +218,13 @@
             <input type="text" id="formOwnerName" class="form-input" placeholder="예: 집주인, 관리인">
           </div>
           <div class="form-group">
-            <label class="form-label">임대인 연락처</label>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+              <label class="form-label" style="margin-bottom: 0;">임대인 연락처</label>
+              <label style="font-size: 11px; color: #2563eb; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;">
+                <input type="checkbox" id="formIsBuildingRep" style="accent-color: #2563eb; cursor: pointer;">
+                <span>건물 대표번호로 설정</span>
+              </label>
+            </div>
             <input type="tel" id="formOwnerPhone" class="form-input" placeholder="010-0000-0000">
           </div>
         </div>
@@ -692,6 +698,6 @@
 
   <div id="toast"></div>
 
-  <script src="app.js?v=20261127_color_pin" defer></script>
+  <script src="app.js?v=20261130_rep" defer></script>
 </body>
 </html>
