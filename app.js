@@ -4,6 +4,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
     const STORAGE_KEY_SESSIONS = 'showing_diary_sessions';
     const STORAGE_KEY_SNAPSHOTS = 'showing_diary_snapshots';
     const MAX_FREE_PROPERTIES = 100; // 개인 무료 플랜 최대 보관 매물 한도
+    const OTHER_DONG_KEY = '기타'; // 설정 지역 외 타지역 매물용 기본 구분값
 
     let settings = { pin: '0000', dongs: [], baseDistrict: '' };
     let properties = [];
@@ -509,6 +510,72 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         .replace(/\n/g, '<br>');
     }
 
+    function escapeJsStr(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '&quot;')
+        .replace(/\r?\n/g, ' ');
+    }
+
+    function getConfiguredDongs() {
+      return (Array.isArray(settings.dongs) ? settings.dongs : []).filter(d => d && d !== OTHER_DONG_KEY);
+    }
+
+    function buildNaverMapUrl(dong, jibun) {
+      const cleanDong = (dong || '').trim();
+      const cleanJibun = (jibun || '').trim();
+      let fullAddr = '';
+      if (cleanDong === OTHER_DONG_KEY) {
+        // 기타(타지역): 기본 시/구 및 '기타' 문구를 붙이지 않고 입력한 전체 주소 그대로 네이버 지도 검색
+        fullAddr = cleanJibun;
+      } else {
+        fullAddr = [settings.baseDistrict || '', cleanDong, cleanJibun]
+          .map(s => s.trim())
+          .filter(Boolean)
+          .join(' ');
+      }
+      return `https://m.map.naver.com/search2/search.naver?query=${encodeURIComponent(fullAddr)}`;
+    }
+
+    function updateAddressFieldForDong(dong) {
+      const labelEl = document.getElementById('formJibunLabel');
+      const inputEl = document.getElementById('formJibun');
+      const hintEl = document.getElementById('otherRegionHint');
+      const isOther = (dong === OTHER_DONG_KEY);
+
+      if (labelEl) {
+        labelEl.innerHTML = isOther
+          ? '타지역 전체 주소 (시/구/동 + 번지 또는 도로명) <span style="color:red">*</span>'
+          : '지번 <span style="color:red">*</span>';
+      }
+      if (inputEl) {
+        inputEl.placeholder = isOther
+          ? '예: 서대문구 연희동 123-4 또는 강남구 테헤란로 152'
+          : '예: 234-12 (번지수)';
+      }
+      if (hintEl) {
+        hintEl.style.display = isOther ? 'block' : 'none';
+      }
+    }
+
+    function previewAddressOnMap(e) {
+      const dong = document.getElementById('formDong').value.trim();
+      const jibun = document.getElementById('formJibun').value.trim();
+      if (!jibun) {
+        if (e) e.preventDefault();
+        showToast(dong === OTHER_DONG_KEY ? '먼저 타지역 전체 주소를 입력해 주세요.' : '먼저 지번을 입력해 주세요.');
+        document.getElementById('formJibun').focus();
+        return false;
+      }
+      const linkEl = document.getElementById('btnPreviewMap');
+      if (linkEl) {
+        linkEl.href = buildNaverMapUrl(dong, jibun);
+      }
+      return true;
+    }
+
     function onSearchInputChanged() {
       const input = document.getElementById('searchInput');
       const clearBtn = document.getElementById('btnSearchClear');
@@ -538,13 +605,19 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
 
       const currentSession = activeSessionId ? showingSessions.find(s => s.id === activeSessionId) : null;
 
+      const configuredDongs = getConfiguredDongs();
+
       // Filter properties
       let list = properties.filter(p => {
         if (currentDongFilter === 'ARCHIVED') {
           if (!p.isArchived) return false;
         } else {
           if (p.isArchived) return false;
-          if (currentDongFilter !== 'ALL' && p.dong !== currentDongFilter) return false;
+          if (currentDongFilter === OTHER_DONG_KEY) {
+            if (p.dong !== OTHER_DONG_KEY && configuredDongs.includes(p.dong)) return false;
+          } else if (currentDongFilter !== 'ALL' && p.dong !== currentDongFilter) {
+            return false;
+          }
         }
 
         if (searchWord) {
@@ -565,7 +638,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         } else {
           countEl.innerHTML = `📦 보관함: <b style="color:#2563eb;">${activeCount}</b> / ${MAX_FREE_PROPERTIES}개 <span style="font-size:11px; color:#64748b; font-weight:normal;">(무료 플랜)</span>`;
         }
-        if (!settings.dongs || settings.dongs.length === 0) {
+        if (configuredDongs.length === 0 && properties.length === 0) {
           container.innerHTML = `
             <div style="text-align:center; padding: 36px 20px; background:#ffffff; border-radius:14px; border:1.5px dashed #cbd5e1; margin-top:10px;">
               <div style="font-size:38px; margin-bottom:8px;">📍</div>
@@ -581,7 +654,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           `;
         } else {
           const rawSearchWord = document.getElementById('searchInput').value.trim();
-          const targetDong = (currentDongFilter !== 'ALL' && currentDongFilter !== 'ARCHIVED') ? currentDongFilter : (settings.dongs[0] || '');
+          const targetDong = (currentDongFilter !== 'ALL' && currentDongFilter !== 'ARCHIVED') ? currentDongFilter : (configuredDongs[0] || OTHER_DONG_KEY);
           const escapedSearchWord = escapeHtml(rawSearchWord);
           
           if (rawSearchWord) {
@@ -594,7 +667,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
                 <p style="font-size:13px; color:#64748b; line-height:1.5; margin-bottom:18px;">
                   새로운 매물인가요? 입력하신 주소로 바로 등록할 수 있습니다.
                 </p>
-                <button type="button" onclick="openNewPropertyModal('${targetDong}', '${escapedSearchWord}')" style="
+                <button type="button" onclick="openNewPropertyModal('${escapeJsStr(targetDong)}', '${escapeJsStr(rawSearchWord)}')" style="
                   width: 100%;
                   max-width: 320px;
                   background: #2563eb;
@@ -619,12 +692,12 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           } else {
             container.innerHTML = `
               <div style="text-align:center; padding: 40px 16px; background:#ffffff; border-radius:16px; border:1.5px dashed #cbd5e1; margin-top:8px;">
-                <div style="font-size:38px; margin-bottom:10px;">🏡</div>
-                <h3 style="font-size:16px; font-weight:800; color:#1e293b; margin-bottom:6px;">등록된 집이 없습니다</h3>
+                <div style="font-size:38px; margin-bottom:10px;">${currentDongFilter === OTHER_DONG_KEY ? '🌐' : '🏡'}</div>
+                <h3 style="font-size:16px; font-weight:800; color:#1e293b; margin-bottom:6px;">${currentDongFilter === OTHER_DONG_KEY ? '등록된 기타(타지역) 매물이 없습니다' : '등록된 집이 없습니다'}</h3>
                 <p style="font-size:13px; color:#64748b; line-height:1.5; margin-bottom:18px;">
-                  첫 번째 매물 주소를 등록하고 현장 쇼잉을 관리해보세요.
+                  ${currentDongFilter === OTHER_DONG_KEY ? '설정한 활동 지역 외 다른 구/동의 매물도 전체 주소를 입력해 지도와 함께 관리할 수 있습니다.' : '첫 번째 매물 주소를 등록하고 현장 쇼잉을 관리해보세요.'}
                 </p>
-                <button type="button" onclick="openNewPropertyModal('${targetDong}', '')" style="
+                <button type="button" onclick="openNewPropertyModal('${escapeJsStr(targetDong)}', '')" style="
                   width: 100%;
                   max-width: 280px;
                   background: #2563eb;
@@ -642,7 +715,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
                   box-shadow: 0 4px 12px rgba(37,99,235,0.25);
                 ">
                   <span>➕</span>
-                  <span>새 매물 등록하기</span>
+                  <span>${currentDongFilter === OTHER_DONG_KEY ? '타지역(기타) 매물 등록하기' : '새 매물 등록하기'}</span>
                 </button>
               </div>
             `;
@@ -726,6 +799,8 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           if (aUp && !bUp) return -1;
           if (!aUp && bUp) return 1;
         }
+        if (a.dong === OTHER_DONG_KEY && b.dong !== OTHER_DONG_KEY) return 1;
+        if (a.dong !== OTHER_DONG_KEY && b.dong === OTHER_DONG_KEY) return -1;
         return `${a.dong} ${a.jibun}`.localeCompare(`${b.dong} ${b.jibun}`, 'ko');
       });
 
@@ -735,11 +810,12 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       // 검색어가 입력되어 있는 경우: 검색어 기반 즉시 새 매물 등록 배너 추가!
       const rawSearchWord = document.getElementById('searchInput').value.trim();
       if (rawSearchWord) {
-        const targetDong = (currentDongFilter !== 'ALL' && currentDongFilter !== 'ARCHIVED') ? currentDongFilter : (settings.dongs[0] || '');
+        const targetDong = (currentDongFilter !== 'ALL' && currentDongFilter !== 'ARCHIVED') ? currentDongFilter : (configuredDongs[0] || OTHER_DONG_KEY);
         const escapedWord = escapeHtml(rawSearchWord);
-        // 만약 숫자로만 끝나는 경우 자동으로 '-'를 붙여주어 편리하게 완성하도록 유도
-        const presetJibun = /^\d+$/.test(rawSearchWord) ? `${rawSearchWord}-` : rawSearchWord;
+        // 만약 숫자로만 끝나는 경우 자동으로 '-'를 붙여주어 편리하게 완성하도록 유도 (단, 기타 타지역일 때는 그대로 유지)
+        const presetJibun = (targetDong !== OTHER_DONG_KEY && /^\d+$/.test(rawSearchWord)) ? `${rawSearchWord}-` : rawSearchWord;
         const escapedPresetJibun = escapeHtml(presetJibun);
+        const targetDongLabel = targetDong === OTHER_DONG_KEY ? '🌐 기타 ' : (targetDong ? escapeHtml(targetDong) + ' ' : '');
 
         html += `
           <div style="background:#eff6ff; border:1.5px dashed #3b82f6; border-radius:12px; padding:11px 14px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 2px 6px rgba(59,130,246,0.08);">
@@ -748,10 +824,10 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
                 찾으시는 물건이 목록에 없나요?
               </div>
               <div style="font-size:12px; color:#475569; margin-top:2px;">
-                <b style="color:#2563eb;">[${targetDong ? escapeHtml(targetDong) + ' ' : ''}${escapedPresetJibun}]</b> 주소로 바로 등록
+                <b style="color:#2563eb;">[${targetDongLabel}${escapedPresetJibun}]</b> 주소로 바로 등록
               </div>
             </div>
-            <button type="button" onclick="openNewPropertyModal('${escapeHtml(targetDong)}', '${escapedPresetJibun}')" style="background:#2563eb; color:#ffffff; border:none; padding:7px 12px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; flex-shrink:0; box-shadow:0 2px 6px rgba(37,99,235,0.25); display:inline-flex; align-items:center; gap:4px;">
+            <button type="button" onclick="openNewPropertyModal('${escapeJsStr(targetDong)}', '${escapeJsStr(presetJibun)}')" style="background:#2563eb; color:#ffffff; border:none; padding:7px 12px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer; flex-shrink:0; box-shadow:0 2px 6px rgba(37,99,235,0.25); display:inline-flex; align-items:center; gap:4px;">
               <span>➕</span>
               <span>새 매물 등록</span>
             </button>
@@ -760,8 +836,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       }
 
       complexList.forEach(complex => {
-        const fullAddr = `${settings.baseDistrict} ${complex.dong} ${complex.jibun}`;
-        const naverUrl = `https://m.map.naver.com/search2/search.naver?query=${encodeURIComponent(fullAddr)}`;
+        const naverUrl = buildNaverMapUrl(complex.dong, complex.jibun);
         
         // Nearest showing badge for the whole complex (if any)
         const nearestComplexShow = getNearestUpcomingShowing(complex.props);
@@ -826,9 +901,9 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
               <div class="complex-top-row">
                 <div class="complex-addr-title">
                   <span class="star-bullet" style="${hasSettlement ? 'color:#6366f1;' : ''}">${hasSettlement ? '📌' : '★'}</span>
-                  <a href="${naverUrl}" target="_blank" class="complex-addr-link" title="터치하면 네이버 지도로 열립니다">
-                    <span class="addr-dong-badge" style="${hasSettlement ? 'background:#4f46e5;' : ''}">${complex.dong}</span>
-                    <span style="text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #94a3b8;">${complex.jibun}</span>
+                  <a href="${naverUrl}" target="_blank" rel="noopener noreferrer" class="complex-addr-link" title="터치하면 네이버 지도로 열립니다">
+                    <span class="addr-dong-badge" style="${hasSettlement ? 'background:#4f46e5; color:#ffffff;' : (complex.dong === OTHER_DONG_KEY ? 'background:#fef3c7; color:#92400e; border:1px solid #fcd34d;' : '')}">${complex.dong === OTHER_DONG_KEY ? '🌐 기타' : escapeHtml(complex.dong)}</span>
+                    <span style="text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #94a3b8;">${escapeHtml(complex.jibun)}</span>
                     ${complexBuildingName ? `<span style="font-size: 15px; font-weight: 800; color: #3b82f6; margin-left: 2px;">(${escapeHtml(complexBuildingName)})</span>` : ''}
                   </a>
                   ${repBadge}
@@ -863,11 +938,11 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
                   ` : `
                     <span style="font-size:13px; font-weight:800; color:#334155;">🏠 매물 ${propsInDong.length}건</span>
                   `}
-                  <button type="button" onclick="openNewPropertyModal('${complex.dong}', '${complex.jibun}', '${isRealDong ? escapeHtml(bDong) : ''}', '${escapeHtml(complexBuildingName)}', '${dongCommonPw}')" style="background:#ffffff; border:1px solid #93c5fd; color:#2563eb; font-size:11px; font-weight:800; padding:2px 7px; border-radius:5px; cursor:pointer;">
+                  <button type="button" onclick="openNewPropertyModal('${escapeJsStr(complex.dong)}', '${escapeJsStr(complex.jibun)}', '${isRealDong ? escapeJsStr(bDong) : ''}', '${escapeJsStr(complexBuildingName)}', '${escapeJsStr(dongCommonPw)}')" style="background:#ffffff; border:1px solid #93c5fd; color:#2563eb; font-size:11px; font-weight:800; padding:2px 7px; border-radius:5px; cursor:pointer;">
                     ➕ 호수 추가
                   </button>
                 </div>
-                <div class="dong-common-pw-badge" style="cursor:pointer;" onclick="promptEditDongCommonPw('${complex.dong}', '${complex.jibun}', '${bDong}', '${dongCommonPw}')" title="클릭하여 공동현관 비번 수정">
+                <div class="dong-common-pw-badge" style="cursor:pointer;" onclick="promptEditDongCommonPw('${escapeJsStr(complex.dong)}', '${escapeJsStr(complex.jibun)}', '${escapeJsStr(bDong)}', '${escapeJsStr(dongCommonPw)}')" title="클릭하여 공동현관 비번 수정">
                   🔑 공동: <span>${dongCommonPw || '없음'}</span> <span style="font-size:10px; color:#64748b; margin-left:2px;">✏️</span>
                 </div>
               </div>
@@ -1257,7 +1332,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
                   return `
                     <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; padding:6px 10px; font-size:12px;">
                       <div style="font-weight:800; color:#1e293b;">
-                        📍 ${p.dong} ${p.jibun} ${p.bDong && p.bDong !== '0' ? p.bDong + ' ' : ''}${p.ho ? p.ho : ''} ${p.building ? '('+escapeHtml(p.building)+')' : ''}
+                        📍 ${p.dong === OTHER_DONG_KEY ? '[기타]' : escapeHtml(p.dong)} ${escapeHtml(p.jibun)} ${p.bDong && p.bDong !== '0' ? escapeHtml(p.bDong) + ' ' : ''}${p.ho ? escapeHtml(p.ho) : ''} ${p.building ? '('+escapeHtml(p.building)+')' : ''}
                       </div>
                       <div style="color:#2563eb; margin-top:2px;">
                         💬 손님 반응: <span style="color:#334155;">${escapeHtml(fb)}</span>
@@ -1387,18 +1462,25 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
 
     function renderDongPills() {
         const container = document.getElementById('dongPills');
+        const configuredDongs = getConfiguredDongs();
         const hiddenCount = properties.filter(p => p.isArchived).length;
+        const otherCount = properties.filter(p => !p.isArchived && (p.dong === OTHER_DONG_KEY || !configuredDongs.includes(p.dong))).length;
         
-        if (!settings.dongs || settings.dongs.length === 0) {
+        if (configuredDongs.length === 0 && properties.length === 0) {
           container.innerHTML = `<button class="dong-pill active" onclick="openSettingsModal()" style="background:#eff6ff; color:#1d4ed8; border:1.5px dashed #93c5fd; font-weight:800;">📍 활동 지역(동) 설정 필요 +</button>`;
           return;
         }
 
         let html = `<button class="dong-pill ${currentDongFilter === 'ALL' ? 'active' : ''}" onclick="setDongFilter('ALL')">전체 동</button>`;
-        settings.dongs.forEach(d => {
-          html += `<button class="dong-pill ${currentDongFilter === d ? 'active' : ''}" onclick="setDongFilter('${d}')">${d}</button>`;
+        configuredDongs.forEach(d => {
+          html += `<button class="dong-pill ${currentDongFilter === d ? 'active' : ''}" onclick="setDongFilter('${escapeJsStr(d)}')">${escapeHtml(d)}</button>`;
         });
+        html += `<button class="dong-pill dong-pill-other ${currentDongFilter === OTHER_DONG_KEY ? 'active' : ''}" onclick="setDongFilter('${OTHER_DONG_KEY}')" title="설정한 활동 지역 외 타지역 매물">🌐 기타${otherCount > 0 ? ` (${otherCount})` : ''}</button>`;
         
+        if (configuredDongs.length === 0) {
+          html += `<button class="dong-pill" onclick="openSettingsModal()" style="background:#eff6ff; color:#1d4ed8; border:1.5px dashed #93c5fd; font-weight:800;">📍 활동 동 설정 +</button>`;
+        }
+
         // 숨김/보관 필터 칩 (숨긴 매물이 있을 때 또는 선택 중일 때 노출)
         if (hiddenCount > 0 || currentDongFilter === 'ARCHIVED') {
           html += `<button class="dong-pill ${currentDongFilter === 'ARCHIVED' ? 'active' : ''}" style="background:${currentDongFilter === 'ARCHIVED' ? '#1e293b' : '#f1f5f9'}; color:${currentDongFilter === 'ARCHIVED' ? '#fff' : '#475569'}; border-color:${currentDongFilter === 'ARCHIVED' ? '#0f172a' : '#cbd5e1'}; font-weight:800;" onclick="setDongFilter('ARCHIVED')">📦 보관·숨김 (${hiddenCount})</button>`;
@@ -1414,11 +1496,13 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
 
     /* Modal Handlers */
     function openNewPropertyModal(presetDong, presetJibun, presetBDong, presetBuilding, presetCommonPw) {
-      if (!settings.dongs || settings.dongs.length === 0) {
-        if (confirm('📍 등록된 활동 지역(동)이 없습니다.\n먼저 [설정]에서 활동하시는 동(예: 역삼동, 판교동 등)을 등록하시겠습니까?')) {
+      const configuredDongs = getConfiguredDongs();
+      if (configuredDongs.length === 0 && presetDong !== OTHER_DONG_KEY) {
+        if (confirm('📍 등록된 활동 지역(동)이 없습니다.\n먼저 [설정]에서 활동하시는 동(예: 역삼동, 판교동 등)을 등록하시겠습니까?\n(취소를 누르면 타지역 [기타]로 바로 등록할 수 있습니다)')) {
           openSettingsModal();
+          return;
         }
-        return;
+        presetDong = OTHER_DONG_KEY;
       }
       // 신규 등록 시 무료 플랜 100개 한도 검사
       const activeCount = properties.filter(p => !p.isArchived).length;
@@ -1432,9 +1516,10 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       document.getElementById('propSubmitBtn').textContent = '새 매물 저장 완료';
       document.getElementById('propModalShowingSection').style.display = 'block';
 
-      const initialDong = presetDong || settings.dongs[0] || '';
-      renderModalDongChips(initialDong);
+      const defaultDongFromFilter = (currentDongFilter !== 'ALL' && currentDongFilter !== 'ARCHIVED') ? currentDongFilter : '';
+      const initialDong = presetDong || defaultDongFromFilter || configuredDongs[0] || OTHER_DONG_KEY;
       document.getElementById('propForm').reset();
+      renderModalDongChips(initialDong);
       document.getElementById('formDong').value = initialDong;
       document.getElementById('formJibun').value = presetJibun || '';
       document.getElementById('formBDong').value = (presetBDong && presetBDong !== '0') ? presetBDong : '';
@@ -1467,7 +1552,8 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
 
     function promptEditDongCommonPw(dong, jibun, bDong, currentPw) {
       const dongTitle = (bDong && bDong !== '0') ? `${jibun} (${bDong})` : `${jibun} 건물`;
-      const newPw = prompt(`🔑 [${dong} ${dongTitle}] 공동현관 비밀번호 수정:`, currentPw || '');
+      const dongLabel = dong === OTHER_DONG_KEY ? '기타' : dong;
+      const newPw = prompt(`🔑 [${dongLabel} ${dongTitle}] 공동현관 비밀번호 수정:`, currentPw || '');
       if (newPw === null) return; // 취소됨
       const trimmed = newPw.trim();
       properties.forEach(p => {
@@ -1578,8 +1664,9 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       document.getElementById('propSubmitBtn').textContent = '수정 내용 저장';
       document.getElementById('propModalShowingSection').style.display = 'none'; // 수정 시에는 일정 입력창 숨김
 
-      renderModalDongChips(p.dong || settings.dongs[0]);
-      document.getElementById('formDong').value = p.dong || settings.dongs[0];
+      const editDong = p.dong || getConfiguredDongs()[0] || OTHER_DONG_KEY;
+      renderModalDongChips(editDong);
+      document.getElementById('formDong').value = editDong;
       document.getElementById('formJibun').value = p.jibun || '';
       document.getElementById('formBDong').value = (p.bDong && p.bDong !== '0') ? p.bDong : '';
       document.getElementById('formHo').value = p.ho || '';
@@ -1600,14 +1687,29 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
 
     function renderModalDongChips(selected) {
       const c = document.getElementById('modalDongChips');
-      c.innerHTML = settings.dongs.map(d => `
-        <button type="button" class="chip ${d === selected ? 'active' : ''}" onclick="selectModalDong('${d}')">${d}</button>
+      const configuredDongs = getConfiguredDongs();
+      const chipsList = [...configuredDongs];
+      // 기존에 등록 후 설정에서 삭제된 동 매물을 수정하는 경우 기존 동 칩도 임시 보존
+      if (selected && selected !== OTHER_DONG_KEY && !chipsList.includes(selected)) {
+        chipsList.push(selected);
+      }
+
+      const dongChipsHtml = chipsList.map(d => `
+        <button type="button" class="chip ${d === selected ? 'active' : ''}" onclick="selectModalDong('${escapeJsStr(d)}')">${escapeHtml(d)}</button>
       `).join('');
+
+      const otherChipHtml = `
+        <button type="button" class="chip chip-other ${selected === OTHER_DONG_KEY ? 'active' : ''}" onclick="selectModalDong('${OTHER_DONG_KEY}')">🌐 기타 (타지역)</button>
+      `;
+
+      c.innerHTML = dongChipsHtml + otherChipHtml;
       document.getElementById('formDong').value = selected;
+      updateAddressFieldForDong(selected);
     }
 
     function selectModalDong(d) {
       renderModalDongChips(d);
+      onJibunOrDongChanged();
     }
 
     function onPhoneInput(val) {
@@ -1862,7 +1964,8 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       const p = properties.find(item => item.id === propId);
       if (!p) return;
       document.getElementById('targetOrganizePropId').value = propId;
-      document.getElementById('targetOrganizePropName').textContent = `${p.dong} ${p.jibun} ${p.ho ? p.ho + ' ' : ''}(${p.building || '건물명 미입력'})`;
+      const dongPrefix = p.dong === OTHER_DONG_KEY ? '[기타] ' : `${p.dong} `;
+      document.getElementById('targetOrganizePropName').textContent = `${dongPrefix}${p.jibun} ${p.ho ? p.ho + ' ' : ''}(${p.building || '건물명 미입력'})`;
       openModal('organizeModal');
     }
 
@@ -1945,6 +2048,11 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
     function addDong() {
       const v = document.getElementById('newDongText').value.trim();
       if (!v) return;
+      if (v === OTHER_DONG_KEY) {
+        showToast('🌐 [기타] 지역은 기본으로 제공됩니다.');
+        document.getElementById('newDongText').value = '';
+        return;
+      }
       if (!settings.dongs.includes(v)) {
         settings.dongs.push(v);
         saveData();
