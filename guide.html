@@ -196,7 +196,7 @@
       <span class="version-tag">공식 사용자 매뉴얼</span>
     </div>
     <div style="font-size: 12.5px; font-weight: 800; color: #2563eb;">
-      v2.0 쇼잉 장바구니 & 현장 최적화판
+      v2.2 타지역(기타) 지도 & 현장 최적화판
     </div>
   </header>
 
@@ -228,7 +228,8 @@
     <div class="toc-bar">
       <a href="#sec-layout" class="toc-pill" style="border-color: #64748b; color: #1e293b; background: #f1f5f9; font-weight: 800;">📱 메인 화면 한눈에 보기</a>
       <a href="#sec-dong-settings" class="toc-pill" style="border-color: #0284c7; color: #0369a1; background: #f0f9ff; font-weight: 800;">📍 0. 활동 동네 설정</a>
-      <a href="#sec-building-rep" class="toc-pill" style="border-color: #1d4ed8; color: #ffffff; background: #1d4ed8; font-weight: 900;">👑 건물 대표 임대인 번호 (NEW)</a>
+      <a href="#sec-other-region" class="toc-pill" style="border-color: #b45309; color: #ffffff; background: #d97706; font-weight: 900;">🌐 타지역(기타) 지도 연동 (NEW)</a>
+      <a href="#sec-building-rep" class="toc-pill" style="border-color: #1d4ed8; color: #1d4ed8; background: #eff6ff; font-weight: 800;">👑 건물 대표 임대인 번호</a>
       <a href="#sec-basket-showing" class="toc-pill" style="border-color: #2563eb; color: #ffffff; background: #2563eb; font-weight: 900;">🎨 1. 컬러 상담 고정 (초간편 쇼잉)</a>
       <a href="#sec-register" class="toc-pill" style="border-color: #2563eb; color: #1d4ed8; background: #eff6ff;">➕ 2. 매물·도어락 등록</a>
       <a href="#sec-search" class="toc-pill" style="border-color: #2563eb; color: #1d4ed8; background: #eff6ff;">🔍 3. 1초 검색 & 바로등록</a>
@@ -253,7 +254,7 @@
 
       <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; font-size: 13px; line-height: 1.7; color: #334155;">
         <div><b>1. 최상단 헤더:</b> <code>[➕ 새 매물]</code>, <code>[🗂️ 지난 손님]</code>, <code>[🚪 로그아웃]</code>, <code>[⚙️ 설정]</code></div>
-        <div><b>2. 활동 동 칩 필터:</b> <code>[전체 동]</code>, <code>[연남동]</code> 등 내 활동 동네 및 <code>[📦 보관·숨김]</code> 필터</div>
+        <div><b>2. 활동 동 칩 필터:</b> <code>[전체 동]</code>, <code>[연남동]</code> 등 내 활동 동네, <code>[🌐 기타]</code> 타지역 및 <code>[📦 보관·숨김]</code> 필터</div>
         <div><b>3. 현장 검색창:</b> 지번, 건물명, 호수, 세입자 검색 및 원터치 <code>[✕]</code> 지우기 버튼</div>
         <div><b>4. 손님 쇼잉 세션 바:</b> <code>[손님 선택 드롭다운]</code> + <code>[👤➕ 손님 등록]</code> 버튼</div>
         <div><b>5. 손님 장바구니 배너 (손님 선택 시 표시):</b> 손님 정보 요약 + <code>[➕ 매물담기 / 📋 담긴집만]</code>, <code>[🏁 완료·보관]</code>, <code>[✕ 닫기]</code>, <code>[🗑️ 삭제]</code> 슬림 액션 바</div>
@@ -299,6 +300,46 @@
 
       <div class="tip-box" style="background: #e0f2fe; border-color: #7dd3fc; color: #0369a1;">
         💡 <b>실무 팁:</b> 활동 동이 하나도 등록되어 있지 않으면 메인 화면에 <b>[📍 활동 지역(동)을 먼저 설정해 주세요]</b> 안내가 나타나며 [새 매물] 등록 시에도 설정 창으로 친절히 안내합니다.
+      </div>
+    </div>
+
+    <!-- 🌐 타지역(기타) 매물 등록 & 네이버 지도 바로보기 (NEW) -->
+    <div class="guide-section" id="sec-other-region" style="border: 2px solid #d97706; background: #fffdf5;">
+      <div class="section-title" style="color: #b45309; border-bottom: 2px solid #fde68a;">
+        <span>🌐 활동 지역 외 [기타(타지역)] 매물 등록 & 네이버 지도 바로보기 (NEW)</span>
+      </div>
+
+      <p style="font-size: 14px; color: #1e293b; line-height: 1.6; margin-bottom: 14px;">
+        <b>"평소에는 주 활동 동네(예: 성산동, 중동)만 보지만, 예외적으로 다른 구·동의 타지역 매물을 등록할 때 지도가 안 열려 불편하셨나요?"</b><br>
+        이제 설정에 없는 타지역 매물도 별도 동 추가 없이 기본 제공되는 <b>[🌐 기타 (타지역)]</b>로 등록하면, 기본 시/구와 섞이지 않고 <b>입력한 주소 그대로 네이버 지도에서 정확한 위치가 바로 열립니다!</b>
+      </p>
+
+      <div class="step-box" style="background: #ffffff; border-color: #fde68a;">
+        <div class="step-title" style="color: #b45309;">1단계: 매물 등록/수정 시 [🌐 기타 (타지역)] 선택</div>
+        <div class="step-desc">
+          <b>[➕ 새 매물]</b> 또는 기존 매물의 <b>[✏️ 호수 정보/비번 수정]</b> 화면의 <b>'1. 동 선택'</b>에서 맨 끝의 주황색 <b>[🌐 기타 (타지역)]</b> 칩을 선택합니다.
+        </div>
+      </div>
+
+      <div class="step-box" style="background: #ffffff; border-color: #fde68a;">
+        <div class="step-title" style="color: #b45309;">2단계: 시/구/동 포함 전체 주소(지번 또는 도로명) 입력</div>
+        <div class="step-desc">
+          <b>[타지역 전체 주소]</b> 입력칸에 <code>서대문구 연희동 123-4</code> 또는 <code>강남구 테헤란로 152</code>처럼 시/구/동이 포함된 주소를 그대로 입력합니다.<br>
+          입력칸 바로 위의 <b>[🗺️ 지도 위치 확인]</b> 버튼을 누르면 저장 전에도 네이버 지도에서 위치가 정확히 뜨는지 1초 만에 미리 확인할 수 있습니다.
+        </div>
+      </div>
+
+      <div class="step-box" style="background: #ffffff; border-color: #fde68a;">
+        <div class="step-title" style="color: #b45309;">3단계: 메인 목록 [🌐 기타] 필터 & 원터치 지도 연동</div>
+        <div class="step-desc">
+          • 메인 화면 상단 필터에 <b>[🌐 기타]</b> 탭이 기본 제공되어 타지역 매물만 따로 모아볼 수 있습니다.<br>
+          • <b>[🌐 기타]</b> 탭에서 <code>[➕ 새 매물]</code>을 누르면 자동으로 <code>기타</code>가 선택된 상태로 등록창이 열립니다.<br>
+          • 카드 상단 주소를 터치하면 기본 시/구가 붙지 않고 입력하신 타지역 주소 그대로 네이버 지도가 깔끔하게 열립니다.
+        </div>
+      </div>
+
+      <div class="tip-box" style="background: #fffbeb; border-color: #fcd34d; color: #92400e;">
+        💡 <b>기존 타지역 매물 수정 팁:</b> 이전에 주 활동 동네 아래로 임시 등록해 두었던 타지역 매물이 있다면, <b>[✏️ 호수 정보/비번 수정]</b>에서 <b>[🌐 기타 (타지역)]</b>으로 바꾸고 전체 주소를 저장하시면 즉시 지도 보기가 정상 작동합니다.
       </div>
     </div>
 
@@ -732,10 +773,22 @@
         <span>🚀 11. 버전별 업데이트 소식 (Release Notes)</span>
       </div>
 
+      <div class="release-item" style="border-left-color: #d97706;">
+        <div class="release-ver" style="color: #b45309;">
+          <span>v2.2.0</span>
+          <span class="release-date" style="background:#d97706; color:white; padding:2px 7px; border-radius:10px; font-weight:800;">NEW 최신</span>
+        </div>
+        <ul class="release-list">
+          <li><b>🌐 설정 지역 외 [기타(타지역)] 매물 등록 & 네이버 지도 바로보기 지원:</b> 주 활동 동네에 없는 타지역 매물도 별도 동 추가 없이 <code>[🌐 기타 (타지역)]</code>으로 선택해 시/구/동 포함 전체 주소(지번·도로명)를 입력하면, 기본 시/구와 충돌하지 않고 네이버 지도에서 정확한 위치가 바로 열립니다.</li>
+          <li><b>🗺️ 등록·수정 화면 [지도 위치 확인] 즉시 미리보기 추가:</b> 주소를 입력하면서 바로 네이버 지도 위치를 확인할 수 있어 오타나 잘못된 주소 입력을 사전에 방지합니다.</li>
+          <li><b>상단 동 필터 [🌐 기타] 탭 기본 제공:</b> 타지역 매물만 한눈에 모아보고, 해당 탭에서 새 매물을 누르면 자동으로 <code>기타</code>가 선택되도록 편의를 높였습니다.</li>
+        </ul>
+      </div>
+
       <div class="release-item">
         <div class="release-ver">
           <span>v2.1.0</span>
-          <span class="release-date" style="background:#2563eb; color:white; padding:2px 7px; border-radius:10px; font-weight:800;">NEW 최신</span>
+          <span class="release-date">2026.11</span>
         </div>
         <ul class="release-list">
           <li><b>👑 통건물 [대표 임대인 번호] 지정 & 100% 자동완성 지원:</b> 다세대, 다가구, 상가주택 등 1인 소유 건물에서 대표번호로 지정하면 다른 호실 등록 시 지번만 적어도 임대인 성함과 연락처가 자동으로 쏙 채워집니다.</li>
@@ -767,7 +820,7 @@
       <div class="release-item">
         <div class="release-ver">
           <span>v1.0.4</span>
-          <span class="release-date" style="background:#6366f1; color:white; padding:2px 7px; border-radius:10px; font-weight:800;">NEW 최신</span>
+          <span class="release-date">2026.10</span>
         </div>
         <ul class="release-list">
           <li><b>📌 [상단 고정] 1초 우선 배치 기능:</b> 갑자기 찾아온 워킹 손님에게 보여줄 매물이나 당일 공과금 정산 물건을 호수 옆 [📌 상단 고정] 버튼 한 번으로 전체 목록 맨 위에 우선 배치할 수 있습니다.</li>
