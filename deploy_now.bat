@@ -9,7 +9,7 @@ echo ======================================================
 
 echo.
 echo [1/1] GitHub Pages 저장소로 즉시 배포 중...
-git add index.html style.css app.js guide.html connect.html icon-192.png icon-512.png
+git add index.html style.css app.js guide.html privacy.html connect.html icon-192.png icon-512.png
 git commit -m "chore(showing-note): fast deploy from C:\antigravity\showing-note"
 git push origin main
 

@@ -2248,35 +2248,6 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         history.back();
       }
     }
-    function copyDonationAccountInApp() {
-      const accountText = '카카오뱅크 3333-33-8298898 (조항준)';
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(accountText).then(() => {
-          showToast('✓ 계좌번호가 복사되었습니다. 감사합니다! 🙏');
-        }).catch(() => {
-          fallbackCopyInApp(accountText);
-        });
-      } else {
-        fallbackCopyInApp(accountText);
-      }
-    }
-
-    function fallbackCopyInApp(text) {
-      const textArea = document.createElement("textarea");
-      textArea.value = text;
-      textArea.style.position = "fixed";
-      textArea.style.left = "-9999px";
-      document.body.appendChild(textArea);
-      textArea.focus();
-      textArea.select();
-      try {
-        document.execCommand('copy');
-        showToast('✓ 계좌번호가 복사되었습니다. 감사합니다! 🙏');
-      } catch (err) {
-        alert('후원 계좌: ' + text);
-      }
-      document.body.removeChild(textArea);
-    }
 
     function showToast(msg) {
       const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
