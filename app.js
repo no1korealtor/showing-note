@@ -929,22 +929,27 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
 
           html += `
             <div class="dong-group-section">
-              <!-- Dong Header (If apartment/multi-dong: show dong name; if villa: show clean common-pw line) -->
+              <!-- Dong Header (동/매물 수 + 호수 추가 버튼) -->
               <div class="dong-group-header">
-                <div style="display:flex; align-items:center; gap:6px;">
+                <div style="display:flex; align-items:center; gap:6px; min-width:0;">
                   ${isRealDong ? `
                     <span class="dong-group-badge">🏢 ${escapeHtml(bDong)}</span>
                     <span style="font-size:12px; color:#64748b;">(매물 ${propsInDong.length}건)</span>
                   ` : `
                     <span style="font-size:13px; font-weight:800; color:#334155;">🏠 매물 ${propsInDong.length}건</span>
                   `}
-                  <button type="button" onclick="openNewPropertyModal('${escapeJsStr(complex.dong)}', '${escapeJsStr(complex.jibun)}', '${isRealDong ? escapeJsStr(bDong) : ''}', '${escapeJsStr(complexBuildingName)}', '${escapeJsStr(dongCommonPw)}')" style="background:#ffffff; border:1px solid #93c5fd; color:#2563eb; font-size:11px; font-weight:800; padding:2px 7px; border-radius:5px; cursor:pointer;">
-                    ➕ 호수 추가
-                  </button>
                 </div>
-                <div class="dong-common-pw-badge" style="cursor:pointer;" onclick="promptEditDongCommonPw('${escapeJsStr(complex.dong)}', '${escapeJsStr(complex.jibun)}', '${escapeJsStr(bDong)}', '${escapeJsStr(dongCommonPw)}')" title="클릭하여 공동현관 비번 수정">
-                  🔑 공동: <span>${dongCommonPw || '없음'}</span> <span style="font-size:10px; color:#64748b; margin-left:2px;">✏️</span>
+                <button type="button" onclick="openNewPropertyModal('${escapeJsStr(complex.dong)}', '${escapeJsStr(complex.jibun)}', '${isRealDong ? escapeJsStr(bDong) : ''}', '${escapeJsStr(complexBuildingName)}', '${escapeJsStr(dongCommonPw)}')" style="background:#ffffff; border:1px solid #93c5fd; color:#2563eb; font-size:11.5px; font-weight:800; padding:3px 8px; border-radius:6px; cursor:pointer; flex-shrink:0;">
+                  ➕ 호수 추가
+                </button>
+              </div>
+              <!-- Common Entrance Password Dedicated Bar (현장 시인성 강조) -->
+              <div class="dong-common-pw-bar ${dongCommonPw ? '' : 'is-empty'}" onclick="promptEditDongCommonPw('${escapeJsStr(complex.dong)}', '${escapeJsStr(complex.jibun)}', '${escapeJsStr(bDong)}', '${escapeJsStr(dongCommonPw)}')" title="터치하여 공동현관 비번 수정">
+                <div class="dong-common-pw-main">
+                  <span class="dong-common-pw-label">🔑 공동현관</span>
+                  <span class="dong-common-pw-value">${dongCommonPw ? escapeHtml(dongCommonPw) : '미등록'}</span>
                 </div>
+                <span class="dong-common-pw-edit">${dongCommonPw ? '✏️ 수정' : '✏️ 등록'}</span>
               </div>
 
               <!-- Units inside this Dong -->
@@ -1003,7 +1008,12 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
                     ${unitScheduleBadge}
                   </div>
                   <div class="unit-door-pw">
-                    ${p.ho ? '세대 도어락' : '🔑 공동현관'}: <span>${p.ho ? (p.doorPw || '미등록') : (p.commonPw || p.doorPw || '미등록')}</span>
+                    ${p.ho ? '세대 도어락' : '🔑 공동현관'}: ${(() => {
+                      const pwVal = p.ho ? p.doorPw : (p.commonPw || p.doorPw);
+                      return pwVal
+                        ? `<span>${escapeHtml(pwVal)}</span>`
+                        : `<span class="is-empty">미등록</span>`;
+                    })()}
                   </div>
                 </div>
 

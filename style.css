@@ -447,19 +447,52 @@
       border-bottom: none;
     }
     .dong-group-header {
-      background: #f8fafc; padding: 7px 12px; display: flex; align-items: center; justify-content: space-between;
+      background: #f8fafc; padding: 7px 12px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
       border-bottom: 1px solid #e2e8f0; font-size: 12.5px; font-weight: 800; color: #1e293b;
     }
     .dong-group-badge {
       display: inline-flex; align-items: center; gap: 4px; background: #1e293b; color: white;
       font-size: 11.5px; font-weight: 800; padding: 2px 7px; border-radius: 5px;
     }
-    .dong-common-pw-badge {
-      font-size: 12px; font-weight: 700; color: #475569; background: #ffffff; border: 1px solid #cbd5e1;
-      padding: 2px 7px; border-radius: 5px;
+    .dong-common-pw-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; background: #eff6ff; border-bottom: 1px solid #bfdbfe;
+      cursor: pointer; transition: background-color 0.15s;
     }
-    .dong-common-pw-badge span {
-      color: #2563eb; font-weight: 900; font-family: monospace;
+    .dong-common-pw-bar:active {
+      background: #dbeafe;
+    }
+    .dong-common-pw-bar.is-empty {
+      padding: 5px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;
+    }
+    .dong-common-pw-bar.is-empty:active {
+      background: #f1f5f9;
+    }
+    .dong-common-pw-main {
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; flex: 1;
+    }
+    .dong-common-pw-label {
+      font-size: 12.5px; font-weight: 800; color: #1d4ed8; white-space: nowrap; flex-shrink: 0;
+    }
+    .dong-common-pw-bar.is-empty .dong-common-pw-label {
+      color: #64748b; font-weight: 700;
+    }
+    .dong-common-pw-value {
+      font-size: 18px; font-weight: 900; color: #1e3a8a;
+      letter-spacing: 0.6px; line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+    .dong-common-pw-bar.is-empty .dong-common-pw-value {
+      font-size: 12.5px; font-weight: 700; color: #94a3b8; letter-spacing: 0;
+    }
+    .dong-common-pw-edit {
+      font-size: 11.5px; font-weight: 700; color: #2563eb; background: #ffffff;
+      border: 1px solid #bfdbfe; padding: 3px 8px; border-radius: 6px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .dong-common-pw-bar.is-empty .dong-common-pw-edit {
+      color: #64748b; border-color: #cbd5e1; padding: 2px 7px; font-size: 11px;
     }
 
     /* Individual Unit (Ho) Container inside Dong */
@@ -483,9 +516,14 @@
     }
     .unit-door-pw {
       font-size: 12.5px; font-weight: 700; color: #334155;
+      display: inline-flex; align-items: center; gap: 5px;
     }
     .unit-door-pw span {
-      font-size: 14.5px; font-weight: 900; color: #1e40af; font-family: monospace;
+      font-size: 17px; font-weight: 900; color: #1e3a8a;
+      letter-spacing: 0.4px; font-variant-numeric: tabular-nums;
+    }
+    .unit-door-pw span.is-empty {
+      font-size: 13px; font-weight: 700; color: #94a3b8; letter-spacing: 0;
     }
 
     /* Accordion Toggle Bar for Unit Details */
