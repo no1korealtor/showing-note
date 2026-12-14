@@ -851,7 +851,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         const hasSettlement = settlementUnits.length > 0;
         const settlementSummaryBadge = hasSettlement ? `
           <div style="margin-top:6px; display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; background:#f8fafc; border:1px solid #cbd5e1; padding:4px 10px; border-radius:8px;">
-            <span style="font-size:12px; font-weight:800; color:#334155;">📌 상담 고정:</span>
+            <span style="font-size:12px; font-weight:800; color:#334155;">📌 상단 고정:</span>
             ${settlementUnits.map(su => {
               const uColor = su.pinColor || 'blue';
               const team = PIN_TEAMS[uColor] || PIN_TEAMS.blue;
@@ -984,8 +984,8 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
               `;
             } else {
               settlementBadge = `
-                <button type="button" onclick="togglePinColor('${p.id}')" title="목록 최상단에 상담 매물로 고정 (클릭 시 1팀/2팀/3팀 선택)" style="display:inline-flex; align-items:center; gap:3px; background:#f8fafc; color:#475569; border:1px solid #cbd5e1; font-size:11.5px; font-weight:700; padding:3px 8px; border-radius:6px; cursor:pointer;">
-                  📌 상담 고정
+                <button type="button" onclick="togglePinColor('${p.id}')" title="목록 최상단에 상단 고정 (클릭 시 1팀/2팀/3팀 선택)" style="display:inline-flex; align-items:center; gap:3px; background:#f8fafc; color:#475569; border:1px solid #cbd5e1; font-size:11.5px; font-weight:700; padding:3px 8px; border-radius:6px; cursor:pointer;">
+                  📌 상단 고정
                 </button>
               `;
             }
@@ -1153,7 +1153,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           <div style="width:100%; display:flex; align-items:center; justify-content:space-between; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px 12px; font-size:12px; color:#64748b;">
             <div style="display:flex; align-items:center; gap:6px;">
               <span style="font-size:14px;">📌</span>
-              <span>상담할 집 카드에서 <b>[📌 상담 고정]</b>을 누르면 팀별(🔵/🟢/🟠)로 맨 위에 모입니다.</span>
+              <span>보여줄 집 카드에서 <b>[📌 상단 고정]</b>을 누르면 팀별(🔵/🟢/🟠)로 맨 위에 모입니다.</span>
             </div>
           </div>
         `;
@@ -1167,7 +1167,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       barEl.innerHTML = `
         <div style="width:100%; display:flex; align-items:center; justify-content:space-between; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:10px; padding:7px 12px; box-shadow:0 1px 4px rgba(0,0,0,0.04); gap:6px; flex-wrap:wrap;">
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <span style="font-size:12.5px; font-weight:800; color:#1e293b;">📌 상담 진행:</span>
+            <span style="font-size:12.5px; font-weight:800; color:#1e293b;">📌 상단 고정:</span>
             ${team1Count > 0 ? `<span style="background:#2563eb; color:#fff; font-size:11.5px; font-weight:800; padding:2px 7px; border-radius:12px;">🔵 1팀 ${team1Count}곳</span>` : ''}
             ${team2Count > 0 ? `<span style="background:#059669; color:#fff; font-size:11.5px; font-weight:800; padding:2px 7px; border-radius:12px;">🟢 2팀 ${team2Count}곳</span>` : ''}
             ${team3Count > 0 ? `<span style="background:#ea580c; color:#fff; font-size:11.5px; font-weight:800; padding:2px 7px; border-radius:12px;">🟠 3팀 ${team3Count}곳</span>` : ''}
