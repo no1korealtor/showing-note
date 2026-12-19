@@ -126,16 +126,16 @@
 
   <div class="main-wrap">
     <!-- 업데이트 한 줄 공지 -->
-    <div style="background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 7px 12px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+    <div onclick="openModal('updateNoticeModal')" role="button" tabindex="0" style="background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); cursor: pointer;">
       <div style="display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
-        <span style="background: #d97706; color: #FFFFFF; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px; flex-shrink: 0;">🌐 NEW 신기능</span>
-        <span style="color: #92400e; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
-          활동 지역 외 매물도 OK! [🌐 기타(타지역) 등록 & 네이버 지도 바로보기] 출시
+        <span style="background: #d97706; color: #FFFFFF; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px; flex-shrink: 0;">📢 업데이트 예고</span>
+        <span style="color: #92400e; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
+          다세대 공시가·126% &amp; LH/SH·HUG 확인 기능 추가 예정 안내
         </span>
       </div>
-      <a href="guide.html#sec-other-region" target="_blank" rel="noopener noreferrer" style="color: #b45309; font-weight: 800; text-decoration: none; font-size: 11.5px; white-space: nowrap; margin-left: 8px; flex-shrink: 0;">
-        사용법 ↗
-      </a>
+      <span style="color: #b45309; font-weight: 800; font-size: 11.5px; white-space: nowrap; margin-left: 8px; flex-shrink: 0;">
+        자세히 ↗
+      </span>
     </div>
 
     <!-- Quick Dong Filter & Search -->
@@ -659,6 +659,56 @@
         <button type="button" class="btn-top" style="flex: 1; padding: 11px; font-weight: 700;" onclick="closeModal('teamPreviewModal')">닫기</button>
         <a href="guide.html#sec-team-preview" target="_blank" class="btn-top primary" style="flex: 1.3; padding: 11px; font-weight: 800; text-align: center; text-decoration: none;" onclick="closeModal('teamPreviewModal')">
           📖 매뉴얼에서 자세히 보기 →
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 신규 기능 업데이트 사전 안내 공지 -->
+  <div class="modal-overlay" id="updateNoticeModal">
+    <div class="modal-sheet" style="max-height: 85vh; overflow-y: auto;">
+      <div class="modal-title">
+        <span style="color: #92400e; font-size: 16px; font-weight: 900;">📢 신규 기능 업데이트 사전 안내</span>
+        <span style="cursor: pointer; color: #64748b;" onclick="closeModal('updateNoticeModal')">✕</span>
+      </div>
+
+      <div style="background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); color: #ffffff; border-radius: 12px; padding: 14px 15px; margin-bottom: 12px;">
+        <div style="font-size: 14.5px; font-weight: 900; margin-bottom: 4px;">🏛️ 다세대 공시가·126% &amp; LH/SH·HUG 기능 준비 중</div>
+        <div style="font-size: 12.5px; opacity: 0.95; line-height: 1.5;">
+          현장에서 가장 문의가 많은 전세 보증보험(HUG)과 LH/SH 전세임대 가능 여부를 중개노트에서 바로 확인·기록할 수 있도록 업데이트를 준비하고 있습니다.
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px;">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 11px 12px;">
+          <div style="font-size: 13px; font-weight: 800; color: #1d4ed8; margin-bottom: 4px;">✨ 추가 예정 기능</div>
+          <div style="font-size: 12.5px; color: #334155; line-height: 1.55;">
+            • 다세대/빌라 <b>공시가격 및 126% 한도</b> 표시 (연 1회 공시가 갱신일 기록)<br>
+            • 매물별 <b>LH/SH · HUG</b> 상태를 <b>미확인 / 가능 / 불가</b>로 간편 기록 및 검색
+          </div>
+        </div>
+
+        <div style="background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 8px; padding: 11px 12px;">
+          <div style="font-size: 13px; font-weight: 800; color: #b45309; margin-bottom: 4px;">⚠️ 업데이트 적용 중 일시적 불편 안내</div>
+          <div style="font-size: 12.5px; color: #78350f; line-height: 1.55;">
+            신규 기능 순차 적용 및 공시가 자동조회 고도화 작업 중 일부 기기에서 <b>화면 표시나 조회 기능이 일시적으로 원활하지 않을 수 있습니다.</b> 작업 중 발생하는 문제는 확인 즉시 신속히 안정화하겠습니다.
+          </div>
+        </div>
+
+        <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 11px 12px;">
+          <div style="font-size: 13px; font-weight: 800; color: #15803d; margin-bottom: 4px;">🛡️ 기존 매물·비밀번호 데이터 100% 안전</div>
+          <div style="font-size: 12.5px; color: #166534; line-height: 1.5;">
+            이미 저장해 두신 매물 주소, 공동현관·도어락 비밀번호, 연락처, 암호화 금고(.enc) 데이터에는 <b>전혀 영향이 없으며 그대로 안전하게 보존</b>됩니다.
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-top primary" style="width: 100%; padding: 12px; font-size: 14px; font-weight: 800;" onclick="closeModal('updateNoticeModal')">
+        확인했습니다
+      </button>
+      <div style="margin-top: 10px; text-align: center;">
+        <a href="guide.html#sec-other-region" target="_blank" rel="noopener noreferrer" style="font-size: 12px; color: #64748b; text-decoration: underline;">
+          이전 업데이트: 🌐 기타(타지역) 등록 사용법 보기 ↗
         </a>
       </div>
     </div>
