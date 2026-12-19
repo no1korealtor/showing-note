@@ -742,7 +742,20 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       return s;
     }
 
-    async function resolveCoordViaVworldJsonp(queryAddr, cfg) {
+    function buildPnuFromStructure(structure, fallbackJibun) {
+      if (!structure) return '';
+      const code10 = String(structure.level4LC || '').replace(/[^0-9]/g, '');
+      if (code10.length !== 10) return '';
+      const rawJibun = String(structure.level5 || fallbackJibun || '').trim();
+      const m = rawJibun.match(/(산\s*)?(\d{1,4})(?:\s*-\s*(\d{1,4}))?/);
+      if (!m) return '';
+      const isSan = m[1] ? '2' : '1';
+      const bon = String(parseInt(m[2], 10)).padStart(4, '0');
+      const bu = String(parseInt(m[3] || '0', 10)).padStart(4, '0');
+      return `${code10}${isSan}${bon}${bu}`;
+    }
+
+    async function resolveAddressViaVworldJsonp(queryAddr, fallbackJibun, cfg) {
       for (const addrType of ['PARCEL', 'ROAD']) {
         const url =
           `https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0` +
@@ -753,7 +766,10 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         try {
           const data = await vworldJsonpRequest(url);
           if (data?.response?.status === 'OK' && data?.response?.result?.point) {
-            return data.response.result.point;
+            const point = data.response.result.point;
+            const structure = data.response?.refined?.structure || null;
+            const pnu = addrType === 'PARCEL' ? buildPnuFromStructure(structure, fallbackJibun) : '';
+            return { point, pnu, addrType };
           }
         } catch (e) {}
       }
@@ -768,7 +784,9 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           const data = await vworldJsonpRequest(url);
           const items = data?.response?.result?.items || [];
           if (items.length > 0 && items[0].point) {
-            return items[0].point;
+            const rawId = String(items[0].id || '');
+            const pnu = /^\d{19}$/.test(rawId) ? rawId : '';
+            return { point: items[0].point, pnu, addrType: cat.toUpperCase() };
           }
         } catch (e) {}
       }
@@ -791,30 +809,52 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         return { ok: false, error: '⚙️ 설정에서 [기본 시/구]를 먼저 입력해 주세요. (예: 서울특별시 영등포구)' };
       }
 
-      const pt = await resolveCoordViaVworldJsonp(queryAddr, cfg);
-      if (!pt || !pt.x || !pt.y) {
+      const geo = await resolveAddressViaVworldJsonp(queryAddr, cleanJibun, cfg);
+      if (!geo || !geo.point || !geo.point.x || !geo.point.y) {
         return { ok: false, error: `주소("${queryAddr}")의 좌표를 찾지 못했습니다. 지번과 시/구를 확인해 주세요.` };
       }
 
-      // 좌표 -> 연속지적도 19자리 필지코드(PNU)
-      const pnuUrl =
-        `https://api.vworld.kr/req/data?service=data&request=GetFeature` +
-        `&data=LP_PA_CBND_BUBUN&geometry=false&format=json&crs=EPSG:4326` +
-        `&geomFilter=${encodeURIComponent(`POINT(${pt.x} ${pt.y})`)}` +
-        `&key=${encodeURIComponent(cfg.key)}` +
-        `&domain=${encodeURIComponent(cfg.domain)}`;
+      const pt = geo.point;
+      let pnu = geo.pnu || '';
 
-      let pnu = '';
-      try {
-        const pnuData = await vworldJsonpRequest(pnuUrl);
-        const features = pnuData?.response?.result?.featureCollection?.features || [];
-        pnu = String(features[0]?.properties?.pnu || '');
-      } catch (e) {
-        return { ok: false, error: '필지코드(PNU) 조회 중 네트워크 오류가 발생했습니다.' };
+      // 2순위: 좌표 -> 역지오코딩(getAddress, type=PARCEL)으로 10자리 법정동코드 + 지번 획득
+      if (!/^\d{19}$/.test(pnu)) {
+        const revUrl =
+          `https://api.vworld.kr/req/address?service=address&request=getAddress&version=2.0` +
+          `&crs=epsg:4326&point=${encodeURIComponent(`${pt.x},${pt.y}`)}` +
+          `&format=json&type=PARCEL&zipcode=false&simple=false` +
+          `&key=${encodeURIComponent(cfg.key)}` +
+          `&domain=${encodeURIComponent(cfg.domain)}`;
+        try {
+          const revData = await vworldJsonpRequest(revUrl);
+          const revArr = Array.isArray(revData?.response?.result) ? revData.response.result : [];
+          for (const item of revArr) {
+            const candidate = buildPnuFromStructure(item?.structure, cleanJibun);
+            if (/^\d{19}$/.test(candidate)) {
+              pnu = candidate;
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+
+      // 3순위: 연속지적도(LP_PA_CBND_BUBUN) 보조 조회
+      if (!/^\d{19}$/.test(pnu)) {
+        const pnuUrl =
+          `https://api.vworld.kr/req/data?service=data&request=GetFeature` +
+          `&data=LP_PA_CBND_BUBUN&geometry=false&format=json&crs=EPSG:4326` +
+          `&geomFilter=${encodeURIComponent(`POINT(${pt.x} ${pt.y})`)}` +
+          `&key=${encodeURIComponent(cfg.key)}` +
+          `&domain=${encodeURIComponent(cfg.domain)}`;
+        try {
+          const pnuData = await vworldJsonpRequest(pnuUrl);
+          const features = pnuData?.response?.result?.featureCollection?.features || [];
+          pnu = String(features[0]?.properties?.pnu || '');
+        } catch (e) {}
       }
 
       if (!/^\d{19}$/.test(pnu)) {
-        return { ok: false, error: '해당 주소의 필지코드(PNU)를 찾지 못했습니다.' };
+        return { ok: false, error: `주소("${queryAddr}")의 필지코드(PNU)를 찾지 못했습니다. 지번을 확인해 주세요.` };
       }
 
       // 최신 공시 연도부터 순차 조회 (올해 -> 전년 -> 재작년)
@@ -2950,8 +2990,13 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
     }
 
     function showToast(msg) {
-      const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
-      setTimeout(() => t.classList.remove('show'), 2000);
+      const t = document.getElementById('toast');
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      const duration = String(msg || '').startsWith('⚠️') ? 3800 : 2200;
+      window.__toastTimer = setTimeout(() => t.classList.remove('show'), duration);
     }
     function getTodayString() {
       const d = new Date();
