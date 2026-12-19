@@ -847,6 +847,11 @@
       border-radius: 5px;
       font-size: 12px;
     }
+    .unit-price-chip.is-indvd {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
     .unit-price-chip.is-126 {
       background: #eff6ff;
       border-color: #93c5fd;

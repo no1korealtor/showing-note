@@ -96,6 +96,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
             isArchived: !!item.isArchived,
             officialPrice: Number(item.officialPrice) || 0,
             officialPriceDate: item.officialPriceDate || '',
+            officialPriceType: item.officialPriceType || 'apart',
             lhShStatus: normalizeGuaranteeStatus(item.lhShStatus, item.lhShOk),
             hugStatus: normalizeGuaranteeStatus(item.hugStatus, item.hugOk),
             pinColor: item.pinColor || (item.isPinned || item.needsSettlement ? 'blue' : ''),
@@ -658,14 +659,16 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       const p126 = calcOfficialPrice126(raw);
       const savedDate = input.dataset.savedDate || '';
       const origPrice = Number(input.dataset.origPrice || 0);
+      const priceType = input.dataset.priceType || 'apart';
       const dateStrToCheck = (raw === origPrice && savedDate) ? savedDate : getTodayString();
       const cycle = getOfficialPriceCycleInfo(dateStrToCheck);
+      const typeLabel = priceType === 'indvd' ? '🏠 개별주택(건물전체)' : '공시가';
       const dateBadge = cycle.needsUpdate
         ? `<span class="price-date-badge is-stale">🔄 ${cycle.cycleYear} 갱신필요 (${cycle.shortDate})</span>`
         : `<span class="price-date-badge">📅 ${cycle.shortDate} 확인</span>`;
       preview.innerHTML = `
         <span class="guarantee-calc-item">
-          <span class="label">공시가</span>
+          <span class="label">${typeLabel}</span>
           <span class="val">${formatKoreanPrice(raw)}</span>
         </span>
         <span class="guarantee-calc-item is-126">
@@ -857,11 +860,12 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         return { ok: false, error: `주소("${queryAddr}")의 필지코드(PNU)를 찾지 못했습니다. 지번을 확인해 주세요.` };
       }
 
-      // 최신 공시 연도부터 순차 조회 (올해 -> 전년 -> 재작년)
+      // 1차 조회: 공동주택 공시가격 (아파트 · 연립 · 다세대)
       const curYear = new Date().getFullYear();
       const years = [curYear, curYear - 1, curYear - 2];
       let rawFields = [];
       let foundYear = '';
+      let priceType = 'apart';
 
       for (const yr of years) {
         const priceUrl =
@@ -877,15 +881,71 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           if (arr.length > 0) {
             rawFields = arr;
             foundYear = String(yr);
+            priceType = 'apart';
             break;
           }
         } catch (e) {}
       }
 
+      // 2차 자동 폴백: 개별주택 공시가격 (단독 · 다가구주택 — 건물 전체 기준)
+      if (rawFields.length === 0) {
+        for (const yr of years) {
+          const indvdUrl =
+            `https://api.vworld.kr/ned/data/getIndvdHousingPriceAttr` +
+            `?key=${encodeURIComponent(cfg.key)}` +
+            `&domain=${encodeURIComponent(cfg.domain)}` +
+            `&pnu=${encodeURIComponent(pnu)}` +
+            `&stdrYear=${yr}&format=json&numOfRows=50&pageNo=1`;
+          try {
+            const data = await vworldJsonpRequest(indvdUrl);
+            const f = data?.indvdHousingPrices?.field || data?.indvdHousingPrice?.field || data?.response?.field;
+            const arr = Array.isArray(f) ? f : (f ? [f] : []);
+            const validArr = arr.filter(item => Number(String(item.housePc || item.pblntfPc || '0').replace(/[^0-9]/g, '')) > 0);
+            if (validArr.length > 0) {
+              rawFields = validArr;
+              foundYear = String(yr);
+              priceType = 'indvd';
+              break;
+            }
+          } catch (e) {}
+        }
+      }
+
       if (rawFields.length === 0) {
         return {
           ok: false,
-          error: '공동주택 공시가격이 없는 건물입니다. (다가구/단독주택 또는 신축 미공시)'
+          error: '공시가격이 등록되지 않은 건물입니다. (근린생활·오피스텔·신축 미공시 등)'
+        };
+      }
+
+      if (priceType === 'indvd') {
+        const indvdUnits = rawFields
+          .map((f, idx) => {
+            const won = Number(String(f.housePc || f.pblntfPc || '0').replace(/[^0-9]/g, ''));
+            const priceManwon = Math.round(won / 10000);
+            const dongCode = String(f.dongCode || '').trim();
+            return {
+              building: '',
+              typeName: '단독/다가구 (건물전체)',
+              priceType: 'indvd',
+              dongNm: (dongCode && dongCode !== '0' && dongCode !== '00') ? dongCode : '',
+              floorNm: '',
+              hoNm: rawFields.length > 1 ? `동 ${dongCode || (idx + 1)}` : '건물 전체',
+              area: f.calcPlotAr || f.buldCalcTotAr || '',
+              priceManwon,
+              price126Manwon: calcOfficialPrice126(priceManwon),
+              stdrYear: f.stdrYear || foundYear
+            };
+          })
+          .filter(u => u.priceManwon > 0);
+
+        return {
+          ok: true,
+          priceType: 'indvd',
+          stdrYear: foundYear,
+          pnu,
+          matched: indvdUnits.length === 1 ? indvdUnits[0] : null,
+          units: indvdUnits
         };
       }
 
@@ -896,6 +956,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           return {
             building: f.aphusNm || '',
             typeName: f.aphusSeCodeNm || '공동주택',
+            priceType: 'apart',
             dongNm: f.dongNm || '',
             floorNm: f.floorNm || '',
             hoNm: f.hoNm || '',
@@ -925,10 +986,13 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         matched = units[0];
       }
 
-      return { ok: true, stdrYear: foundYear, pnu, matched, units };
+      return { ok: true, priceType: 'apart', stdrYear: foundYear, pnu, matched, units };
     }
 
     function formatUnitPickerLabel(u) {
+      if (u.priceType === 'indvd') {
+        return `🏠 ${u.hoNm || '건물 전체'}`;
+      }
       const dongPart = (u.dongNm && u.dongNm !== '0') ? `${u.dongNm}동 ` : '';
       const hoPart = u.hoNm ? (u.hoNm.endsWith('호') ? u.hoNm : `${u.hoNm}호`) : '호수미상';
       return `${dongPart}${hoPart}`.trim();
@@ -942,10 +1006,11 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         priceInput.value = String(u.priceManwon);
         priceInput.dataset.savedDate = getTodayString();
         priceInput.dataset.origPrice = String(u.priceManwon);
+        priceInput.dataset.priceType = u.priceType || 'apart';
         priceInput.dataset.autoVerified = 'true';
       }
       const hoInput = document.getElementById('formHo');
-      if (hoInput && !hoInput.value.trim() && u.hoNm) {
+      if (hoInput && !hoInput.value.trim() && u.hoNm && u.priceType !== 'indvd') {
         hoInput.value = u.hoNm.endsWith('호') ? u.hoNm : `${u.hoNm}호`;
       }
       const bldgInput = document.getElementById('formBuilding');
@@ -1002,6 +1067,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
             priceInput.value = String(m.priceManwon);
             priceInput.dataset.savedDate = getTodayString();
             priceInput.dataset.origPrice = String(m.priceManwon);
+            priceInput.dataset.priceType = m.priceType || res.priceType || 'apart';
             priceInput.dataset.autoVerified = 'true';
           }
           const bldgInput = document.getElementById('formBuilding');
@@ -1009,7 +1075,8 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
             bldgInput.value = m.building;
           }
           updateOfficialPricePreview();
-          showToast(`🏛️ ${m.stdrYear}년 공시가 ${formatKoreanPrice(m.priceManwon)} · 126% ${formatKoreanPrice(m.price126Manwon)}`);
+          const kindPrefix = (m.priceType === 'indvd') ? '🏠 단독/다가구(전체) ' : '🏛️ ';
+          showToast(`${kindPrefix}${m.stdrYear}년 공시가 ${formatKoreanPrice(m.priceManwon)} · 126% ${formatKoreanPrice(m.price126Manwon)}`);
         } else if (picker) {
           picker.innerHTML = `
             <div class="price-unit-picker-header">
@@ -1050,6 +1117,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       if (!u || !p) return;
       p.officialPrice = u.priceManwon;
       p.officialPriceDate = getTodayString();
+      p.officialPriceType = u.priceType || 'apart';
       if (!p.building && u.building) p.building = u.building;
       saveData();
       closeModal('priceUnitPickerModal');
@@ -1083,10 +1151,12 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         if (res.matched) {
           p.officialPrice = res.matched.priceManwon;
           p.officialPriceDate = getTodayString();
+          p.officialPriceType = res.matched.priceType || res.priceType || 'apart';
           if (!p.building && res.matched.building) p.building = res.matched.building;
           saveData();
           renderApp();
-          showToast(`🏛️ ${res.matched.stdrYear}년 공시가 ${formatKoreanPrice(res.matched.priceManwon)} · 126% ${formatKoreanPrice(res.matched.price126Manwon)}`);
+          const kindPrefix = (p.officialPriceType === 'indvd') ? '🏠 단독/다가구(전체) ' : '🏛️ ';
+          showToast(`${kindPrefix}${res.matched.stdrYear}년 공시가 ${formatKoreanPrice(res.matched.priceManwon)} · 126% ${formatKoreanPrice(res.matched.price126Manwon)}`);
         } else {
           __pricePickerTargetPropId = p.id;
           const titleEl = document.getElementById('pricePickerModalTitle');
@@ -1190,6 +1260,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
 
     function renderUnitGuaranteeBox(p) {
       const hasPrice = Number(p.officialPrice) > 0;
+      const isIndvd = p.officialPriceType === 'indvd';
       const p126 = hasPrice ? calcOfficialPrice126(p.officialPrice) : 0;
       const cycle = hasPrice ? getOfficialPriceCycleInfo(p.officialPriceDate) : null;
       const dateTagHtml = (hasPrice && cycle)
@@ -1206,7 +1277,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           <div class="unit-guarantee-price-row">
             <div class="unit-guarantee-price-vals">
               ${hasPrice ? `
-                <span class="unit-price-chip">🏛️ 공시가 ${formatKoreanPrice(p.officialPrice)}</span>
+                <span class="unit-price-chip ${isIndvd ? 'is-indvd' : ''}">${isIndvd ? '🏠 개별주택(전체)' : '🏛️ 공시가'} ${formatKoreanPrice(p.officialPrice)}</span>
                 <span class="unit-price-chip is-126">126% ${formatKoreanPrice(p126)}</span>
                 ${dateTagHtml}
               ` : `
@@ -2228,6 +2299,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       priceInput.value = '';
       priceInput.dataset.savedDate = '';
       priceInput.dataset.origPrice = '0';
+      priceInput.dataset.priceType = 'apart';
       priceInput.dataset.autoVerified = '';
       const pickerEl = document.getElementById('modalPriceUnitPicker');
       if (pickerEl) pickerEl.style.display = 'none';
@@ -2389,6 +2461,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       editPriceInput.value = (curOfficialPrice > 0) ? String(curOfficialPrice) : '';
       editPriceInput.dataset.savedDate = p.officialPriceDate || '';
       editPriceInput.dataset.origPrice = String(curOfficialPrice);
+      editPriceInput.dataset.priceType = p.officialPriceType || 'apart';
       editPriceInput.dataset.autoVerified = '';
       const editPickerEl = document.getElementById('modalPriceUnitPicker');
       if (editPickerEl) editPickerEl.style.display = 'none';
@@ -2500,10 +2573,13 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           p.tenantName = tenantName;
           p.tenantPhone = tenantPhone;
           const prevPrice = Number(p.officialPrice) || 0;
-          const autoVerified = document.getElementById('formOfficialPrice').dataset.autoVerified === 'true';
+          const priceInputEl = document.getElementById('formOfficialPrice');
+          const autoVerified = priceInputEl.dataset.autoVerified === 'true';
           p.officialPrice = officialPrice;
+          p.officialPriceType = priceInputEl.dataset.priceType || p.officialPriceType || 'apart';
           if (officialPrice <= 0) {
             p.officialPriceDate = '';
+            p.officialPriceType = 'apart';
           } else if (officialPrice !== prevPrice || !p.officialPriceDate || autoVerified) {
             p.officialPriceDate = getTodayString();
           }
@@ -2556,6 +2632,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         dong, jibun, bDong, ho, building, commonPw, doorPw, ownerName, ownerPhone, isBuildingRep, tenantName, tenantPhone,
         officialPrice,
         officialPriceDate: officialPrice > 0 ? getTodayString() : '',
+        officialPriceType: document.getElementById('formOfficialPrice').dataset.priceType || 'apart',
         lhShStatus, hugStatus, propMemo,
         pinColor: needsSettlement ? 'blue' : '',
         isPinned: needsSettlement,
