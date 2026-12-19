@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>중개노트 - 공인중개사 현장 수첩</title>
-  <link rel="stylesheet" href="style.css?v=20261215_pw">
+  <link rel="stylesheet" href="style.css?v=20261219_vworld">
 </head>
 <body>
 
@@ -128,13 +128,13 @@
     <!-- 업데이트 한 줄 공지 -->
     <div onclick="openModal('updateNoticeModal')" role="button" tabindex="0" style="background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); cursor: pointer;">
       <div style="display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
-        <span style="background: #d97706; color: #FFFFFF; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px; flex-shrink: 0;">📢 업데이트 예고</span>
+        <span style="background: #2563eb; color: #FFFFFF; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px; flex-shrink: 0;">🏛️ NEW 신기능</span>
         <span style="color: #92400e; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
-          다세대 공시가·126% &amp; LH/SH·HUG 확인 기능 추가 예정 안내
+          다세대 공시가·126% 자동조회 &amp; LH/SH·HUG 기록 출시!
         </span>
       </div>
       <span style="color: #b45309; font-weight: 800; font-size: 11.5px; white-space: nowrap; margin-left: 8px; flex-shrink: 0;">
-        자세히 ↗
+        안내 ↗
       </span>
     </div>
 
@@ -246,6 +246,57 @@
           <div class="form-group">
             <label class="form-label" style="color:#0284c7;">세입자 연락처 (방문 전 통화용)</label>
             <input type="tel" id="formTenantPhone" class="form-input" placeholder="010-0000-0000">
+          </div>
+        </div>
+
+        <!-- 다세대/빌라 공시가 · 126% & LH/SH · HUG 상태 -->
+        <div class="guarantee-form-box">
+          <div class="guarantee-form-header">
+            <label class="form-label" for="formOfficialPrice" style="margin-bottom:0; color:#0f172a; font-weight:800;">
+              🏛️ 공시가격 &amp; 126% <span style="font-size:11px; color:#64748b; font-weight:600;">(만원 단위)</span>
+            </label>
+            <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+              <button type="button" id="btnAutoFetchPrice" class="btn-price-autofetch" onclick="autoFetchOfficialPriceInModal()" title="입력된 주소·호수로 국토부 공시가격을 자동 조회합니다">
+                🔄 자동조회
+              </button>
+              <a href="https://www.realtyprice.kr/" target="_blank" rel="noopener noreferrer" class="btn-price-lookup" onclick="copyFormAddressForLookup()" title="주소를 복사하고 부동산공시가격 알리미를 엽니다">
+                🔍 알리미
+              </a>
+            </div>
+          </div>
+          <div class="guarantee-price-input-row">
+            <input type="number" id="formOfficialPrice" class="form-input" inputmode="numeric" min="0" step="1" placeholder="자동조회 클릭 또는 숫자 입력 (예: 15000)" oninput="updateOfficialPricePreview()">
+            <span class="guarantee-unit-suffix">만원</span>
+          </div>
+          <div id="officialPricePreview" class="guarantee-calc-preview">
+            <span style="color:#64748b;"><b>🔄 자동조회</b>를 누르거나 공시가를 입력하면 <b>126% 한도</b>가 계산됩니다.</span>
+          </div>
+          <div id="modalPriceUnitPicker" class="price-unit-picker-inline" style="display:none;"></div>
+          <div class="guarantee-status-rows">
+            <div class="guarantee-status-row">
+              <div class="guarantee-status-label">
+                <strong>LH/SH</strong>
+                <small>전세임대</small>
+              </div>
+              <input type="hidden" id="formLhShStatus" value="unknown">
+              <div class="guarantee-seg-group" id="segLhShGroup">
+                <button type="button" class="guarantee-seg-btn is-unknown active" data-val="unknown" onclick="setFormGuaranteeStatus('lhSh', 'unknown')">미확인</button>
+                <button type="button" class="guarantee-seg-btn is-possible" data-val="possible" onclick="setFormGuaranteeStatus('lhSh', 'possible')">✅ 가능</button>
+                <button type="button" class="guarantee-seg-btn is-impossible" data-val="impossible" onclick="setFormGuaranteeStatus('lhSh', 'impossible')">❌ 불가</button>
+              </div>
+            </div>
+            <div class="guarantee-status-row">
+              <div class="guarantee-status-label">
+                <strong>HUG</strong>
+                <small>보증보험</small>
+              </div>
+              <input type="hidden" id="formHugStatus" value="unknown">
+              <div class="guarantee-seg-group" id="segHugGroup">
+                <button type="button" class="guarantee-seg-btn is-unknown active" data-val="unknown" onclick="setFormGuaranteeStatus('hug', 'unknown')">미확인</button>
+                <button type="button" class="guarantee-seg-btn is-possible" data-val="possible" onclick="setFormGuaranteeStatus('hug', 'possible')">✅ 가능</button>
+                <button type="button" class="guarantee-seg-btn is-impossible" data-val="impossible" onclick="setFormGuaranteeStatus('hug', 'impossible')">❌ 불가</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -664,41 +715,55 @@
     </div>
   </div>
 
-  <!-- Modal: 신규 기능 업데이트 사전 안내 공지 -->
+  <!-- Modal: 공시가격 호수 선택 모달 (자동조회 결과 다중 호수) -->
+  <div class="modal-overlay" id="priceUnitPickerModal">
+    <div class="modal-sheet" style="max-height: 82vh; overflow-y: auto;">
+      <div class="modal-title">
+        <span id="pricePickerModalTitle" style="font-size:15.5px; font-weight:900; color:#1e293b;">🏛️ 공시가격 호수 선택</span>
+        <span style="cursor: pointer; color: #64748b;" onclick="closeModal('priceUnitPickerModal')">✕</span>
+      </div>
+      <div id="pricePickerModalSub" style="font-size:12px; color:#475569; margin-bottom:10px; line-height:1.45;"></div>
+      <div id="pricePickerModalList" class="price-unit-picker-list"></div>
+      <button type="button" class="btn-top" style="width:100%; padding:10px; margin-top:12px;" onclick="closeModal('priceUnitPickerModal')">닫기</button>
+    </div>
+  </div>
+
+  <!-- Modal: 신규 기능 업데이트 안내 공지 -->
   <div class="modal-overlay" id="updateNoticeModal">
     <div class="modal-sheet" style="max-height: 85vh; overflow-y: auto;">
       <div class="modal-title">
-        <span style="color: #92400e; font-size: 16px; font-weight: 900;">📢 신규 기능 업데이트 사전 안내</span>
+        <span style="color: #1e40af; font-size: 16px; font-weight: 900;">🏛️ 신규 기능 업데이트 안내</span>
         <span style="cursor: pointer; color: #64748b;" onclick="closeModal('updateNoticeModal')">✕</span>
       </div>
 
       <div style="background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); color: #ffffff; border-radius: 12px; padding: 14px 15px; margin-bottom: 12px;">
-        <div style="font-size: 14.5px; font-weight: 900; margin-bottom: 4px;">🏛️ 다세대 공시가·126% &amp; LH/SH·HUG 기능 준비 중</div>
+        <div style="font-size: 14.5px; font-weight: 900; margin-bottom: 4px;">🏛️ 다세대 공시가·126% 자동조회 &amp; LH/SH·HUG 기록 출시</div>
         <div style="font-size: 12.5px; opacity: 0.95; line-height: 1.5;">
-          현장에서 가장 문의가 많은 전세 보증보험(HUG)과 LH/SH 전세임대 가능 여부를 중개노트에서 바로 확인·기록할 수 있도록 업데이트를 준비하고 있습니다.
+          전세 보증보험(HUG 126%)과 LH/SH 전세임대 가능 여부를 매물 카드에서 바로 자동 조회하고 기록할 수 있습니다.
         </div>
       </div>
 
       <div style="display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px;">
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 11px 12px;">
-          <div style="font-size: 13px; font-weight: 800; color: #1d4ed8; margin-bottom: 4px;">✨ 추가 예정 기능</div>
+          <div style="font-size: 13px; font-weight: 800; color: #1d4ed8; margin-bottom: 4px;">✨ 새로 추가된 기능</div>
           <div style="font-size: 12.5px; color: #334155; line-height: 1.55;">
-            • 다세대/빌라 <b>공시가격 및 126% 한도</b> 표시 (연 1회 공시가 갱신일 기록)<br>
-            • 매물별 <b>LH/SH · HUG</b> 상태를 <b>미확인 / 가능 / 불가</b>로 간편 기록 및 검색
+            • <b>🔄 공시가 자동조회</b>: 주소·호수 기반으로 국토부 공동주택 공시가와 <b>126% 한도</b>를 자동 계산<br>
+            • <b>📅 연 1회 갱신 관리</b>: 확인 날짜를 자동 기록하여 다음 해 공시가 갱신 시기(4월 말) 이후에만 갱신 안내<br>
+            • <b>LH/SH · HUG 3단 기록</b>: <b>미확인 / ✅ 가능 / ❌ 불가</b> 원터치 전환 및 검색 지원
           </div>
         </div>
 
         <div style="background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 8px; padding: 11px 12px;">
-          <div style="font-size: 13px; font-weight: 800; color: #b45309; margin-bottom: 4px;">⚠️ 업데이트 적용 중 일시적 불편 안내</div>
+          <div style="font-size: 13px; font-weight: 800; color: #b45309; margin-bottom: 4px;">💡 이용 참고 (베타 안정화 중)</div>
           <div style="font-size: 12.5px; color: #78350f; line-height: 1.55;">
-            신규 기능 순차 적용 및 공시가 자동조회 고도화 작업 중 일부 기기에서 <b>화면 표시나 조회 기능이 일시적으로 원활하지 않을 수 있습니다.</b> 작업 중 발생하는 문제는 확인 즉시 신속히 안정화하겠습니다.
+            다가구(단독주택)·신축 미공시 건물은 자동조회가 되지 않으므로 수동 입력을 이용해 주세요. 초기 안정화 기간 중 일부 기기에서 일시적 지연이 있을 수 있습니다.
           </div>
         </div>
 
         <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 11px 12px;">
           <div style="font-size: 13px; font-weight: 800; color: #15803d; margin-bottom: 4px;">🛡️ 기존 매물·비밀번호 데이터 100% 안전</div>
           <div style="font-size: 12.5px; color: #166534; line-height: 1.5;">
-            이미 저장해 두신 매물 주소, 공동현관·도어락 비밀번호, 연락처, 암호화 금고(.enc) 데이터에는 <b>전혀 영향이 없으며 그대로 안전하게 보존</b>됩니다.
+            기존에 저장된 매물 주소, 도어락 비밀번호, 연락처, 암호화 금고(.enc) 데이터는 그대로 안전하게 보존됩니다.
           </div>
         </div>
       </div>
@@ -745,6 +810,6 @@
 
   <div id="toast"></div>
 
-  <script src="app.js?v=20261215_pw" defer></script>
+  <script src="app.js?v=20261219_vworld" defer></script>
 </body>
 </html>

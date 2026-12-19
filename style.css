@@ -560,6 +560,388 @@
     .unit-actions-row {
       display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e2e8f0;
     }
+
+    /* 공시가 · 126% & LH/SH · HUG 가능 (모달 폼 영역) */
+    .guarantee-form-box {
+      background: #f0f9ff;
+      border: 1.5px solid #bae6fd;
+      border-radius: 10px;
+      padding: 11px 12px;
+      margin-bottom: 12px;
+    }
+    .guarantee-form-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+    .btn-price-autofetch {
+      background: #2563eb;
+      border: 1px solid #1d4ed8;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 1px 4px rgba(37, 99, 235, 0.2);
+    }
+    .btn-price-autofetch:disabled {
+      background: #94a3b8;
+      border-color: #94a3b8;
+      cursor: wait;
+    }
+    .btn-price-lookup {
+      background: #ffffff;
+      border: 1px solid #38bdf8;
+      color: #0369a1;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .btn-price-lookup:active {
+      background: #e0f2fe;
+    }
+    .price-unit-picker-inline {
+      margin-top: 8px;
+      background: #ffffff;
+      border: 1.5px solid #93c5fd;
+      border-radius: 8px;
+      padding: 8px;
+    }
+    .price-unit-picker-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #1e40af;
+      margin-bottom: 6px;
+    }
+    .price-unit-picker-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .price-unit-option-btn {
+      width: 100%;
+      text-align: left;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 7px 9px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .price-unit-option-btn:active {
+      background: #eff6ff;
+      border-color: #3b82f6;
+    }
+    .price-unit-option-left {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0f172a;
+      min-width: 0;
+    }
+    .price-unit-option-left small {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #64748b;
+      margin-top: 1px;
+    }
+    .price-unit-option-right {
+      text-align: right;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .price-unit-option-right .p-main {
+      display: block;
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+    }
+    .price-unit-option-right .p-126 {
+      display: block;
+      font-size: 12px;
+      font-weight: 900;
+      color: #1d4ed8;
+    }
+    .guarantee-price-input-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .guarantee-price-input-row .form-input {
+      padding-right: 48px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .guarantee-unit-suffix {
+      position: absolute;
+      right: 12px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #64748b;
+      pointer-events: none;
+    }
+    .guarantee-calc-preview {
+      margin-top: 7px;
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .guarantee-calc-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .guarantee-calc-item .label {
+      color: #64748b;
+      font-weight: 700;
+      font-size: 11.5px;
+    }
+    .guarantee-calc-item .val {
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 13.5px;
+    }
+    .guarantee-calc-item.is-126 .label {
+      color: #0369a1;
+    }
+    .guarantee-calc-item.is-126 .val {
+      color: #1d4ed8;
+      font-size: 14.5px;
+    }
+    .guarantee-status-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 9px;
+    }
+    .guarantee-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .guarantee-status-label {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+      min-width: 58px;
+      flex-shrink: 0;
+    }
+    .guarantee-status-label strong {
+      font-size: 13px;
+      font-weight: 900;
+      color: #0f172a;
+    }
+    .guarantee-status-label small {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #64748b;
+    }
+    .guarantee-seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      flex: 1;
+    }
+    .guarantee-seg-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #64748b;
+      border-radius: 6px;
+      padding: 6px 4px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+    .guarantee-seg-btn.is-unknown.active {
+      background: #475569;
+      border-color: #334155;
+      color: #ffffff;
+    }
+    .guarantee-seg-btn.is-possible.active {
+      background: #059669;
+      border-color: #047857;
+      color: #ffffff;
+      box-shadow: 0 2px 5px rgba(5, 150, 105, 0.22);
+    }
+    .guarantee-seg-btn.is-impossible.active {
+      background: #dc2626;
+      border-color: #b91c1c;
+      color: #ffffff;
+      box-shadow: 0 2px 5px rgba(220, 38, 38, 0.22);
+    }
+
+    /* 매물 카드 내부 공시가·126% & LH/SH·HUG 가능 바 */
+    .unit-guarantee-box {
+      margin-top: 8px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .unit-collapsible-detail .unit-guarantee-box {
+      margin-top: 0;
+      margin-bottom: 8px;
+    }
+    .unit-guarantee-price-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-bottom: 5px;
+      border-bottom: 1px dashed #e2e8f0;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .unit-guarantee-price-vals {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .unit-price-chip {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+    .unit-price-chip.is-126 {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+      font-weight: 900;
+    }
+    .price-date-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      padding: 2px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    .price-date-badge.is-stale {
+      color: #b45309;
+      background: #fffbeb;
+      border-color: #fcd34d;
+      font-weight: 800;
+    }
+    .unit-price-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .unit-price-autofetch-btn {
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      color: #1d4ed8;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .unit-price-autofetch-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    .unit-price-edit-btn {
+      background: transparent;
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .unit-guarantee-checks-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .unit-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #64748b;
+      user-select: none;
+      transition: all 0.12s ease;
+    }
+    .unit-status-pill:active {
+      transform: scale(0.96);
+    }
+    .unit-status-pill.status-unknown {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #64748b;
+    }
+    .unit-status-pill.status-possible {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #047857;
+    }
+    .unit-status-pill.status-impossible {
+      background: #fef2f2;
+      border-color: #f87171;
+      color: #dc2626;
+    }
     .btn-mini-act {
       background: transparent; border: 1px solid #cbd5e1; border-radius: 4px;
       padding: 3px 8px; font-size: 11.5px; font-weight: 700; color: #475569; cursor: pointer;

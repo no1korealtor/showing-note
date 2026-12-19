@@ -93,8 +93,14 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
             tenantPhone: item.tenantPhone || '',
             propMemo: item.propMemo || '',
             isBuildingRep: !!item.isBuildingRep,
+            isArchived: !!item.isArchived,
+            officialPrice: Number(item.officialPrice) || 0,
+            officialPriceDate: item.officialPriceDate || '',
+            lhShStatus: normalizeGuaranteeStatus(item.lhShStatus, item.lhShOk),
+            hugStatus: normalizeGuaranteeStatus(item.hugStatus, item.hugOk),
             pinColor: item.pinColor || (item.isPinned || item.needsSettlement ? 'blue' : ''),
-            isPinned: !!(item.pinColor || item.isPinned || item.needsSettlement)
+            isPinned: !!(item.pinColor || item.isPinned || item.needsSettlement),
+            needsSettlement: !!(item.pinColor || item.isPinned || item.needsSettlement)
           }));
         }
         const sh = localStorage.getItem(STORAGE_KEY_SHOWINGS);
@@ -560,6 +566,638 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       }
     }
 
+    function buildFullAddressText(dong, jibun, bDong, ho) {
+      const cleanDong = (dong || '').trim();
+      const cleanJibun = (jibun || '').trim();
+      const cleanBDong = (bDong && bDong !== '0') ? String(bDong).trim() : '';
+      const cleanHo = (ho || '').trim();
+      const base = cleanDong === OTHER_DONG_KEY
+        ? [cleanJibun]
+        : [settings.baseDistrict || '', cleanDong, cleanJibun];
+      return [...base, cleanBDong, cleanHo]
+        .map(s => String(s || '').trim())
+        .filter(Boolean)
+        .join(' ');
+    }
+
+    function calcOfficialPrice126(manwon) {
+      const n = Number(manwon);
+      if (!Number.isFinite(n) || n <= 0) return 0;
+      return Math.floor((Math.round(n) * 126) / 100);
+    }
+
+    function formatKoreanPrice(manwon) {
+      const n = Math.round(Number(manwon) || 0);
+      if (n <= 0) return '';
+      const eok = Math.floor(n / 10000);
+      const rest = n % 10000;
+      if (eok > 0 && rest > 0) {
+        return `${eok}억 ${rest.toLocaleString('ko-KR')}만`;
+      }
+      if (eok > 0) {
+        return `${eok}억`;
+      }
+      return `${rest.toLocaleString('ko-KR')}만`;
+    }
+
+    const GUARANTEE_STATUS_CYCLE = ['unknown', 'possible', 'impossible'];
+    const GUARANTEE_STATUS_META = {
+      unknown: { label: '미확인', icon: '⬜' },
+      possible: { label: '가능', icon: '✅' },
+      impossible: { label: '불가', icon: '❌' }
+    };
+
+    function normalizeGuaranteeStatus(statusVal, legacyBool) {
+      if (statusVal === 'unknown' || statusVal === 'possible' || statusVal === 'impossible') {
+        return statusVal;
+      }
+      return legacyBool ? 'possible' : 'unknown';
+    }
+
+    function setFormGuaranteeStatus(kind, statusVal) {
+      const safeVal = normalizeGuaranteeStatus(statusVal, false);
+      const inputId = kind === 'lhSh' ? 'formLhShStatus' : 'formHugStatus';
+      const groupId = kind === 'lhSh' ? 'segLhShGroup' : 'segHugGroup';
+      const hiddenInput = document.getElementById(inputId);
+      const group = document.getElementById(groupId);
+      if (hiddenInput) hiddenInput.value = safeVal;
+      if (group) {
+        group.querySelectorAll('.guarantee-seg-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.val === safeVal);
+        });
+      }
+    }
+
+    function getOfficialPriceCycleInfo(savedDateStr) {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      // 공동주택 공시가격은 매년 4월 30일 전후 확정 공시 (1년 1회)
+      const cycleYear = (m > 4 || (m === 4 && d >= 30)) ? y : (y - 1);
+      const cycleStart = `${cycleYear}-04-30`;
+      const hasDate = !!(savedDateStr && /^\d{4}-\d{2}-\d{2}$/.test(savedDateStr));
+      const needsUpdate = hasDate ? (savedDateStr < cycleStart) : true;
+      const shortDate = hasDate ? `${savedDateStr.slice(2, 4)}.${savedDateStr.slice(5, 7)}.${savedDateStr.slice(8, 10)}` : '';
+      return { cycleYear, cycleStart, hasDate, needsUpdate, shortDate };
+    }
+
+    function updateOfficialPricePreview() {
+      const input = document.getElementById('formOfficialPrice');
+      const preview = document.getElementById('officialPricePreview');
+      if (!input || !preview) return;
+      const raw = Number(String(input.value || '').replace(/[^0-9]/g, ''));
+      if (!raw || raw <= 0) {
+        preview.innerHTML = `<span style="color:#64748b;">공시가를 입력하면 <b>126% 한도</b>가 자동 계산됩니다.</span>`;
+        return;
+      }
+      if (raw >= 10000000) {
+        preview.innerHTML = `<span style="color:#b45309; font-weight:700;">💡 만원 단위로 입력해 주세요 (예: 1억 5천만원 ➜ <b>15000</b>)</span>`;
+        return;
+      }
+      const p126 = calcOfficialPrice126(raw);
+      const savedDate = input.dataset.savedDate || '';
+      const origPrice = Number(input.dataset.origPrice || 0);
+      const dateStrToCheck = (raw === origPrice && savedDate) ? savedDate : getTodayString();
+      const cycle = getOfficialPriceCycleInfo(dateStrToCheck);
+      const dateBadge = cycle.needsUpdate
+        ? `<span class="price-date-badge is-stale">🔄 ${cycle.cycleYear} 갱신필요 (${cycle.shortDate})</span>`
+        : `<span class="price-date-badge">📅 ${cycle.shortDate} 확인</span>`;
+      preview.innerHTML = `
+        <span class="guarantee-calc-item">
+          <span class="label">공시가</span>
+          <span class="val">${formatKoreanPrice(raw)}</span>
+        </span>
+        <span class="guarantee-calc-item is-126">
+          <span class="label">126% 한도</span>
+          <span class="val">${formatKoreanPrice(p126)}</span>
+        </span>
+        ${dateBadge}
+      `;
+    }
+
+    /* --- 브이월드(V-World) 공동주택 공시가격 JSONP 자동조회 엔진 --- */
+    const DEFAULT_VWORLD_KEY = '80194C85-0EE3-3220-A3C1-3268AD8756B9';
+    const DEFAULT_VWORLD_DOMAIN = 'http://localhost';
+    let __vworldJsonpSeq = 0;
+    let __lastFetchedPriceUnits = [];
+    let __pricePickerTargetPropId = '';
+
+    function getVworldConfig() {
+      return {
+        key: (settings && settings.vworldKey) ? String(settings.vworldKey).trim() : DEFAULT_VWORLD_KEY,
+        domain: (settings && settings.vworldDomain) ? String(settings.vworldDomain).trim() : DEFAULT_VWORLD_DOMAIN
+      };
+    }
+
+    function vworldJsonpRequest(baseUrl, timeoutMs = 9500) {
+      return new Promise((resolve, reject) => {
+        const cbName = `__vwCb_${Date.now()}_${++__vworldJsonpSeq}`;
+        const sep = baseUrl.includes('?') ? '&' : '?';
+        const script = document.createElement('script');
+        let finished = false;
+
+        const cleanup = () => {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch { window[cbName] = undefined; }
+        };
+
+        const timer = setTimeout(() => {
+          if (finished) return;
+          finished = true;
+          cleanup();
+          reject(new Error('조회 시간이 초과되었습니다.'));
+        }, timeoutMs);
+
+        window[cbName] = (data) => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error('네트워크 연결 또는 브이월드 응답 오류'));
+        };
+
+        script.src = `${baseUrl}${sep}callback=${cbName}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    function normalizeMatchDong(str) {
+      const s = String(str || '').trim().toLowerCase().replace(/\s+/g, '').replace(/동$/, '');
+      return s === '0' ? '' : s;
+    }
+
+    function normalizeMatchHo(str) {
+      let s = String(str || '').trim().toLowerCase().replace(/\s+/g, '');
+      s = s.replace(/호$/, '');
+      s = s.replace(/^(지하|지층|지|b-?)/, 'b');
+      return s;
+    }
+
+    async function resolveCoordViaVworldJsonp(queryAddr, cfg) {
+      for (const addrType of ['PARCEL', 'ROAD']) {
+        const url =
+          `https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0` +
+          `&crs=epsg:4326&format=json&refine=true&simple=false&type=${addrType}` +
+          `&address=${encodeURIComponent(queryAddr)}` +
+          `&key=${encodeURIComponent(cfg.key)}` +
+          `&domain=${encodeURIComponent(cfg.domain)}`;
+        try {
+          const data = await vworldJsonpRequest(url);
+          if (data?.response?.status === 'OK' && data?.response?.result?.point) {
+            return data.response.result.point;
+          }
+        } catch (e) {}
+      }
+      for (const cat of ['parcel', 'road']) {
+        const url =
+          `https://api.vworld.kr/req/search?service=search&request=search&version=2.0` +
+          `&crs=EPSG:4326&size=5&page=1&type=address&category=${cat}&format=json` +
+          `&query=${encodeURIComponent(queryAddr)}` +
+          `&key=${encodeURIComponent(cfg.key)}` +
+          `&domain=${encodeURIComponent(cfg.domain)}`;
+        try {
+          const data = await vworldJsonpRequest(url);
+          const items = data?.response?.result?.items || [];
+          if (items.length > 0 && items[0].point) {
+            return items[0].point;
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    async function lookupOfficialPricesByAddress({ district, dong, jibun, bDong, ho }) {
+      const cfg = getVworldConfig();
+      const cleanDong = (dong || '').trim();
+      const cleanJibun = (jibun || '').trim();
+      if (!cleanJibun) {
+        return { ok: false, error: '지번(또는 주소)을 먼저 입력해 주세요.' };
+      }
+
+      const queryAddr = cleanDong === OTHER_DONG_KEY
+        ? cleanJibun
+        : [district || '', cleanDong, cleanJibun].map(s => String(s).trim()).filter(Boolean).join(' ');
+
+      if (!district && cleanDong !== OTHER_DONG_KEY && !/[시구군]/.test(queryAddr)) {
+        return { ok: false, error: '⚙️ 설정에서 [기본 시/구]를 먼저 입력해 주세요. (예: 서울특별시 영등포구)' };
+      }
+
+      const pt = await resolveCoordViaVworldJsonp(queryAddr, cfg);
+      if (!pt || !pt.x || !pt.y) {
+        return { ok: false, error: `주소("${queryAddr}")의 좌표를 찾지 못했습니다. 지번과 시/구를 확인해 주세요.` };
+      }
+
+      // 좌표 -> 연속지적도 19자리 필지코드(PNU)
+      const pnuUrl =
+        `https://api.vworld.kr/req/data?service=data&request=GetFeature` +
+        `&data=LP_PA_CBND_BUBUN&geometry=false&format=json&crs=EPSG:4326` +
+        `&geomFilter=${encodeURIComponent(`POINT(${pt.x} ${pt.y})`)}` +
+        `&key=${encodeURIComponent(cfg.key)}` +
+        `&domain=${encodeURIComponent(cfg.domain)}`;
+
+      let pnu = '';
+      try {
+        const pnuData = await vworldJsonpRequest(pnuUrl);
+        const features = pnuData?.response?.result?.featureCollection?.features || [];
+        pnu = String(features[0]?.properties?.pnu || '');
+      } catch (e) {
+        return { ok: false, error: '필지코드(PNU) 조회 중 네트워크 오류가 발생했습니다.' };
+      }
+
+      if (!/^\d{19}$/.test(pnu)) {
+        return { ok: false, error: '해당 주소의 필지코드(PNU)를 찾지 못했습니다.' };
+      }
+
+      // 최신 공시 연도부터 순차 조회 (올해 -> 전년 -> 재작년)
+      const curYear = new Date().getFullYear();
+      const years = [curYear, curYear - 1, curYear - 2];
+      let rawFields = [];
+      let foundYear = '';
+
+      for (const yr of years) {
+        const priceUrl =
+          `https://api.vworld.kr/ned/data/getApartHousingPriceAttr` +
+          `?key=${encodeURIComponent(cfg.key)}` +
+          `&domain=${encodeURIComponent(cfg.domain)}` +
+          `&pnu=${encodeURIComponent(pnu)}` +
+          `&stdrYear=${yr}&format=json&numOfRows=1000&pageNo=1`;
+        try {
+          const data = await vworldJsonpRequest(priceUrl);
+          const f = data?.apartHousingPrices?.field || data?.response?.field;
+          const arr = Array.isArray(f) ? f : (f ? [f] : []);
+          if (arr.length > 0) {
+            rawFields = arr;
+            foundYear = String(yr);
+            break;
+          }
+        } catch (e) {}
+      }
+
+      if (rawFields.length === 0) {
+        return {
+          ok: false,
+          error: '공동주택 공시가격이 없는 건물입니다. (다가구/단독주택 또는 신축 미공시)'
+        };
+      }
+
+      const units = rawFields
+        .map(f => {
+          const won = Number(String(f.pblntfPc || '0').replace(/[^0-9]/g, ''));
+          const priceManwon = Math.round(won / 10000);
+          return {
+            building: f.aphusNm || '',
+            typeName: f.aphusSeCodeNm || '공동주택',
+            dongNm: f.dongNm || '',
+            floorNm: f.floorNm || '',
+            hoNm: f.hoNm || '',
+            area: f.prvuseAr || '',
+            priceManwon,
+            price126Manwon: calcOfficialPrice126(priceManwon),
+            stdrYear: f.stdrYear || foundYear
+          };
+        })
+        .filter(u => u.priceManwon > 0)
+        .sort((a, b) => {
+          const dCmp = (a.dongNm || '').localeCompare(b.dongNm || '', undefined, { numeric: true });
+          if (dCmp !== 0) return dCmp;
+          return (a.hoNm || '').localeCompare(b.hoNm || '', undefined, { numeric: true });
+        });
+
+      const targetDong = normalizeMatchDong(bDong);
+      const targetHo = normalizeMatchHo(ho);
+      let matched = null;
+
+      if (targetHo) {
+        matched =
+          units.find(u => normalizeMatchHo(u.hoNm) === targetHo && (!targetDong || normalizeMatchDong(u.dongNm) === targetDong)) ||
+          units.find(u => normalizeMatchHo(u.hoNm) === targetHo) ||
+          null;
+      } else if (units.length === 1) {
+        matched = units[0];
+      }
+
+      return { ok: true, stdrYear: foundYear, pnu, matched, units };
+    }
+
+    function formatUnitPickerLabel(u) {
+      const dongPart = (u.dongNm && u.dongNm !== '0') ? `${u.dongNm}동 ` : '';
+      const hoPart = u.hoNm ? (u.hoNm.endsWith('호') ? u.hoNm : `${u.hoNm}호`) : '호수미상';
+      return `${dongPart}${hoPart}`.trim();
+    }
+
+    function applyPickedPriceInModal(idx) {
+      const u = __lastFetchedPriceUnits[idx];
+      if (!u) return;
+      const priceInput = document.getElementById('formOfficialPrice');
+      if (priceInput) {
+        priceInput.value = String(u.priceManwon);
+        priceInput.dataset.savedDate = getTodayString();
+        priceInput.dataset.origPrice = String(u.priceManwon);
+        priceInput.dataset.autoVerified = 'true';
+      }
+      const hoInput = document.getElementById('formHo');
+      if (hoInput && !hoInput.value.trim() && u.hoNm) {
+        hoInput.value = u.hoNm.endsWith('호') ? u.hoNm : `${u.hoNm}호`;
+      }
+      const bldgInput = document.getElementById('formBuilding');
+      if (bldgInput && !bldgInput.value.trim() && u.building) {
+        bldgInput.value = u.building;
+      }
+      const picker = document.getElementById('modalPriceUnitPicker');
+      if (picker) picker.style.display = 'none';
+      updateOfficialPricePreview();
+      showToast(`🏛️ ${formatUnitPickerLabel(u)} 공시가 ${formatKoreanPrice(u.priceManwon)} 적용 완료!`);
+    }
+
+    async function autoFetchOfficialPriceInModal() {
+      const btn = document.getElementById('btnAutoFetchPrice');
+      const picker = document.getElementById('modalPriceUnitPicker');
+      const dong = (document.getElementById('formDong')?.value || '').trim();
+      const jibun = (document.getElementById('formJibun')?.value || '').trim();
+      const bDong = (document.getElementById('formBDong')?.value || '').trim();
+      const ho = (document.getElementById('formHo')?.value || '').trim();
+
+      if (!jibun) {
+        showToast('먼저 지번을 입력해 주세요.');
+        document.getElementById('formJibun')?.focus();
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ 조회중...';
+      }
+      if (picker) picker.style.display = 'none';
+
+      try {
+        const res = await lookupOfficialPricesByAddress({
+          district: settings.baseDistrict || '',
+          dong, jibun, bDong, ho
+        });
+
+        if (!res.ok) {
+          showToast(`⚠️ ${res.error}`);
+          const preview = document.getElementById('officialPricePreview');
+          if (preview) {
+            preview.innerHTML = `<span style="color:#b45309; font-weight:700;">⚠️ ${escapeHtml(res.error)}</span>`;
+          }
+          return;
+        }
+
+        __lastFetchedPriceUnits = res.units;
+
+        if (res.matched) {
+          const m = res.matched;
+          const priceInput = document.getElementById('formOfficialPrice');
+          if (priceInput) {
+            priceInput.value = String(m.priceManwon);
+            priceInput.dataset.savedDate = getTodayString();
+            priceInput.dataset.origPrice = String(m.priceManwon);
+            priceInput.dataset.autoVerified = 'true';
+          }
+          const bldgInput = document.getElementById('formBuilding');
+          if (bldgInput && !bldgInput.value.trim() && m.building) {
+            bldgInput.value = m.building;
+          }
+          updateOfficialPricePreview();
+          showToast(`🏛️ ${m.stdrYear}년 공시가 ${formatKoreanPrice(m.priceManwon)} · 126% ${formatKoreanPrice(m.price126Manwon)}`);
+        } else if (picker) {
+          picker.innerHTML = `
+            <div class="price-unit-picker-header">
+              <span>🏢 ${escapeHtml(res.units[0]?.building || '건물')} (${res.stdrYear}년 · ${res.units.length}세대) — 호수를 선택하세요</span>
+              <span style="cursor:pointer; color:#64748b;" onclick="document.getElementById('modalPriceUnitPicker').style.display='none'">✕</span>
+            </div>
+            <div class="price-unit-picker-list">
+              ${res.units.slice(0, 80).map((u, idx) => `
+                <button type="button" class="price-unit-option-btn" onclick="applyPickedPriceInModal(${idx})">
+                  <span class="price-unit-option-left">
+                    ${escapeHtml(formatUnitPickerLabel(u))}
+                    <small>${escapeHtml(u.typeName)}${u.area ? ` · 전용 ${u.area}㎡` : ''}</small>
+                  </span>
+                  <span class="price-unit-option-right">
+                    <span class="p-main">공시 ${formatKoreanPrice(u.priceManwon)}</span>
+                    <span class="p-126">126% ${formatKoreanPrice(u.price126Manwon)}</span>
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+          `;
+          picker.style.display = 'block';
+          showToast(`🏢 ${res.units.length}개 세대 조회됨 — 해당 호수를 선택해 주세요`);
+        }
+      } catch (err) {
+        showToast('⚠️ 공시가 조회 중 오류가 발생했습니다.');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '🔄 자동조회';
+        }
+      }
+    }
+
+    function applyPickedPriceToCard(idx) {
+      const u = __lastFetchedPriceUnits[idx];
+      const p = properties.find(item => item.id === __pricePickerTargetPropId);
+      if (!u || !p) return;
+      p.officialPrice = u.priceManwon;
+      p.officialPriceDate = getTodayString();
+      if (!p.building && u.building) p.building = u.building;
+      saveData();
+      closeModal('priceUnitPickerModal');
+      renderApp();
+      showToast(`🏛️ ${formatUnitPickerLabel(u)} 공시가 ${formatKoreanPrice(u.priceManwon)} · 126% ${formatKoreanPrice(u.price126Manwon)} 저장!`);
+    }
+
+    async function autoFetchOfficialPriceForCard(propId, btnEl) {
+      const p = properties.find(item => item.id === propId);
+      if (!p) return;
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '⏳ 조회중...';
+      }
+      try {
+        const res = await lookupOfficialPricesByAddress({
+          district: settings.baseDistrict || '',
+          dong: p.dong,
+          jibun: p.jibun,
+          bDong: p.bDong,
+          ho: p.ho
+        });
+
+        if (!res.ok) {
+          showToast(`⚠️ ${res.error}`);
+          return;
+        }
+
+        __lastFetchedPriceUnits = res.units;
+
+        if (res.matched) {
+          p.officialPrice = res.matched.priceManwon;
+          p.officialPriceDate = getTodayString();
+          if (!p.building && res.matched.building) p.building = res.matched.building;
+          saveData();
+          renderApp();
+          showToast(`🏛️ ${res.matched.stdrYear}년 공시가 ${formatKoreanPrice(res.matched.priceManwon)} · 126% ${formatKoreanPrice(res.matched.price126Manwon)}`);
+        } else {
+          __pricePickerTargetPropId = p.id;
+          const titleEl = document.getElementById('pricePickerModalTitle');
+          const subEl = document.getElementById('pricePickerModalSub');
+          const listEl = document.getElementById('pricePickerModalList');
+          const addrTitle = `${p.dong === OTHER_DONG_KEY ? '기타' : p.dong} ${p.jibun}${p.ho ? ' ' + p.ho : ''}`;
+          if (titleEl) titleEl.textContent = `🏛️ ${addrTitle} 호수 선택`;
+          if (subEl) {
+            subEl.innerHTML = `<b>${escapeHtml(res.units[0]?.building || '건물')}</b> (${res.stdrYear}년 기준 · ${res.units.length}세대)에서 해당 호수를 터치하면 공시가와 126%가 자동 저장됩니다.`;
+          }
+          if (listEl) {
+            listEl.innerHTML = res.units.slice(0, 100).map((u, idx) => `
+              <button type="button" class="price-unit-option-btn" onclick="applyPickedPriceToCard(${idx})">
+                <span class="price-unit-option-left">
+                  ${escapeHtml(formatUnitPickerLabel(u))}
+                  <small>${escapeHtml(u.typeName)}${u.area ? ` · 전용 ${u.area}㎡` : ''}</small>
+                </span>
+                <span class="price-unit-option-right">
+                  <span class="p-main">공시 ${formatKoreanPrice(u.priceManwon)}</span>
+                  <span class="p-126">126% ${formatKoreanPrice(u.price126Manwon)}</span>
+                </span>
+              </button>
+            `).join('');
+          }
+          openModal('priceUnitPickerModal');
+        }
+      } catch (err) {
+        showToast('⚠️ 공시가 조회 중 오류가 발생했습니다.');
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = '🔄 자동조회';
+        }
+      }
+    }
+
+    function copyFormAddressForLookup() {
+      const dong = (document.getElementById('formDong')?.value || '').trim();
+      const jibun = (document.getElementById('formJibun')?.value || '').trim();
+      const bDong = (document.getElementById('formBDong')?.value || '').trim();
+      const ho = (document.getElementById('formHo')?.value || '').trim();
+      const fullAddr = buildFullAddressText(dong, jibun, bDong, ho);
+      if (fullAddr && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullAddr).then(() => {
+          showToast(`📋 주소 복사 완료! 공시가 알리미에서 조회하세요`);
+        }).catch(() => {});
+      }
+      return true;
+    }
+
+    function cyclePropertyGuaranteeStatus(propId, field) {
+      const p = properties.find(item => item.id === propId);
+      if (!p) return;
+      if (field !== 'lhShStatus' && field !== 'hugStatus') return;
+      const cur = normalizeGuaranteeStatus(p[field], false);
+      const nextIdx = (GUARANTEE_STATUS_CYCLE.indexOf(cur) + 1) % GUARANTEE_STATUS_CYCLE.length;
+      const nextVal = GUARANTEE_STATUS_CYCLE[nextIdx];
+      p[field] = nextVal;
+      saveData();
+      renderApp();
+      const title = field === 'lhShStatus' ? 'LH/SH' : 'HUG';
+      const meta = GUARANTEE_STATUS_META[nextVal];
+      showToast(`${title}: ${meta.icon} ${meta.label}`);
+    }
+
+    function promptEditOfficialPrice(propId) {
+      const p = properties.find(item => item.id === propId);
+      if (!p) return;
+      const currentVal = p.officialPrice > 0 ? String(p.officialPrice) : '';
+      const unitLabel = `${p.dong === OTHER_DONG_KEY ? '기타' : p.dong} ${p.jibun}${p.ho ? ' ' + p.ho : ''}`;
+      const input = prompt(
+        `🏛️ [${unitLabel}] 공시가격을 만원 단위로 입력해 주세요.\n(예: 1억 5,000만원 ➜ 15000 / 삭제하려면 0 또는 빈칸)`,
+        currentVal
+      );
+      if (input === null) return;
+      const trimmed = input.trim().replace(/,/g, '');
+      if (trimmed === '' || trimmed === '0') {
+        p.officialPrice = 0;
+        p.officialPriceDate = '';
+        saveData();
+        renderApp();
+        showToast('🏛️ 공시가가 초기화되었습니다.');
+        return;
+      }
+      const num = parseInt(trimmed, 10);
+      if (!Number.isFinite(num) || num < 0) {
+        alert('숫자만 입력해 주세요. (예: 15000)');
+        return;
+      }
+      if (num >= 10000000) {
+        alert('만원 단위로 입력해 주세요. (예: 1억 5,000만원 ➜ 15000)');
+        return;
+      }
+      p.officialPrice = num;
+      p.officialPriceDate = getTodayString();
+      saveData();
+      renderApp();
+      const p126 = calcOfficialPrice126(num);
+      showToast(`🏛️ 공시가 ${formatKoreanPrice(num)} · 126% ${formatKoreanPrice(p126)} (${p.officialPriceDate} 기록)`);
+    }
+
+    function renderUnitGuaranteeBox(p) {
+      const hasPrice = Number(p.officialPrice) > 0;
+      const p126 = hasPrice ? calcOfficialPrice126(p.officialPrice) : 0;
+      const cycle = hasPrice ? getOfficialPriceCycleInfo(p.officialPriceDate) : null;
+      const dateTagHtml = (hasPrice && cycle)
+        ? (cycle.needsUpdate
+            ? `<span class="price-date-badge is-stale" title="매년 4월 말 새 공시가격 공시 후 갱신 권장">🔄 ${cycle.cycleYear} 갱신필요${cycle.shortDate ? ` (${cycle.shortDate})` : ''}</span>`
+            : `<span class="price-date-badge" title="최신 공시가격 확인일">📅 ${cycle.shortDate}</span>`)
+        : '';
+      const lhStatus = normalizeGuaranteeStatus(p.lhShStatus, p.lhShOk);
+      const hugStatus = normalizeGuaranteeStatus(p.hugStatus, p.hugOk);
+      const lhMeta = GUARANTEE_STATUS_META[lhStatus];
+      const hugMeta = GUARANTEE_STATUS_META[hugStatus];
+      return `
+        <div class="unit-guarantee-box">
+          <div class="unit-guarantee-price-row">
+            <div class="unit-guarantee-price-vals">
+              ${hasPrice ? `
+                <span class="unit-price-chip">🏛️ 공시가 ${formatKoreanPrice(p.officialPrice)}</span>
+                <span class="unit-price-chip is-126">126% ${formatKoreanPrice(p126)}</span>
+                ${dateTagHtml}
+              ` : `
+                <span style="color:#64748b; font-weight:700;">🏛️ 공시가 미입력</span>
+              `}
+            </div>
+            <div class="unit-price-actions">
+              ${(!hasPrice || (cycle && cycle.needsUpdate)) ? `
+                <button type="button" class="unit-price-autofetch-btn" onclick="autoFetchOfficialPriceForCard('${p.id}', this)" title="국토부 공시가격 자동 조회">
+                  🔄 ${hasPrice ? '자동갱신' : '자동조회'}
+                </button>
+              ` : ''}
+              <button type="button" class="unit-price-edit-btn" onclick="promptEditOfficialPrice('${p.id}')">
+                ${hasPrice ? '✏️ 수정' : '➕ 직접입력'}
+              </button>
+            </div>
+          </div>
+          <div class="unit-guarantee-checks-row">
+            <button type="button" class="unit-status-pill status-${lhStatus}" onclick="cyclePropertyGuaranteeStatus('${p.id}', 'lhShStatus')" title="터치하여 상태 변경 (미확인 ➜ 가능 ➜ 불가)">
+              <span>${lhMeta.icon}</span>
+              <span>LH/SH ${lhMeta.label}</span>
+            </button>
+            <button type="button" class="unit-status-pill status-${hugStatus}" onclick="cyclePropertyGuaranteeStatus('${p.id}', 'hugStatus')" title="터치하여 상태 변경 (미확인 ➜ 가능 ➜ 불가)">
+              <span>${hugMeta.icon}</span>
+              <span>HUG ${hugMeta.label}</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
     function previewAddressOnMap(e) {
       const dong = document.getElementById('formDong').value.trim();
       const jibun = document.getElementById('formJibun').value.trim();
@@ -621,7 +1259,12 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
         }
 
         if (searchWord) {
-          const matchAddr = `${p.dong} ${p.jibun} ${p.bDong || ''} ${p.ho || ''} ${p.building || ''} ${p.tenantName || ''} ${p.tenantPhone || ''} ${p.propMemo || ''}`.toLowerCase();
+          const lhSt = normalizeGuaranteeStatus(p.lhShStatus, p.lhShOk);
+          const hugSt = normalizeGuaranteeStatus(p.hugStatus, p.hugOk);
+          const lhToken = lhSt === 'possible' ? 'lh sh lh/sh lh가능 sh가능 lh 가능 sh 가능 전세임대' : (lhSt === 'impossible' ? 'lh불가 sh불가 lh 불가 sh 불가' : '');
+          const hugToken = hugSt === 'possible' ? 'hug 허그 hug가능 허그가능 hug 가능 허그 가능 보증보험' : (hugSt === 'impossible' ? 'hug불가 허그불가 hug 불가 허그 불가' : '');
+          const guaranteeTokens = `${lhToken} ${hugToken}`;
+          const matchAddr = `${p.dong} ${p.jibun} ${p.bDong || ''} ${p.ho || ''} ${p.building || ''} ${p.tenantName || ''} ${p.tenantPhone || ''} ${p.propMemo || ''} ${guaranteeTokens}`.toLowerCase();
           if (matchAddr.includes(searchWord)) return true;
           const pShows = showings.filter(s => s.propertyId === p.id);
           const matchClient = pShows.some(s => (s.clientName || '').toLowerCase().includes(searchWord) || (s.clientPhone || '').includes(searchWord));
@@ -997,6 +1640,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
 
             const unitItemBorderColor = currentPinTeam ? currentPinTeam.borderColor : '';
             const unitItemBg = currentPinTeam ? currentPinTeam.cardBg : '';
+            const hasGuaranteeInfo = (Number(p.officialPrice) > 0) || (normalizeGuaranteeStatus(p.lhShStatus, p.lhShOk) !== 'unknown') || (normalizeGuaranteeStatus(p.hugStatus, p.hugOk) !== 'unknown');
 
             html += `
               <div class="unit-card-item ${isSettlement ? 'is-utility-settlement' : ''}" id="unitCard_${p.id}" style="${isSettlement ? `background:${unitItemBg} !important; border-left:4px solid ${unitItemBorderColor} !important;` : ''}">
@@ -1017,6 +1661,8 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
                   </div>
                 </div>
 
+                ${hasGuaranteeInfo ? renderUnitGuaranteeBox(p) : ''}
+
                 <!-- Slim Accordion Toggle Button: 기본 상태는 깔끔하게 접어두고 필요시만 펼치기 -->
                 <button type="button" class="btn-unit-toggle" id="toggleBtn_${p.id}" onclick="toggleUnitDetail('${p.id}')">
                   <span>📋 상세 정보 & 연락처</span>
@@ -1025,6 +1671,7 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
 
                 <!-- Collapsible Detailed Area -->
                 <div class="unit-collapsible-detail" id="unitDetail_${p.id}">
+                  ${!hasGuaranteeInfo ? renderUnitGuaranteeBox(p) : ''}
                   <!-- Unit Contacts Row (Tenant & Owner Call Buttons) -->
                   <div class="unit-contacts-row">
                     ${p.tenantPhone ? `
@@ -1537,6 +2184,16 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       document.getElementById('formCommonPw').value = presetCommonPw || '';
       document.getElementById('formTenantName').value = '';
       document.getElementById('formTenantPhone').value = '';
+      const priceInput = document.getElementById('formOfficialPrice');
+      priceInput.value = '';
+      priceInput.dataset.savedDate = '';
+      priceInput.dataset.origPrice = '0';
+      priceInput.dataset.autoVerified = '';
+      const pickerEl = document.getElementById('modalPriceUnitPicker');
+      if (pickerEl) pickerEl.style.display = 'none';
+      setFormGuaranteeStatus('lhSh', 'unknown');
+      setFormGuaranteeStatus('hug', 'unknown');
+      updateOfficialPricePreview();
       document.getElementById('formPropMemo').value = '';
       document.getElementById('formIsBuildingRep').checked = false;
       document.getElementById('formNeedsSettlement').checked = false;
@@ -1687,6 +2344,17 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       document.getElementById('formOwnerPhone').value = p.ownerPhone || '';
       document.getElementById('formTenantName').value = p.tenantName || '';
       document.getElementById('formTenantPhone').value = p.tenantPhone || '';
+      const editPriceInput = document.getElementById('formOfficialPrice');
+      const curOfficialPrice = Number(p.officialPrice) || 0;
+      editPriceInput.value = (curOfficialPrice > 0) ? String(curOfficialPrice) : '';
+      editPriceInput.dataset.savedDate = p.officialPriceDate || '';
+      editPriceInput.dataset.origPrice = String(curOfficialPrice);
+      editPriceInput.dataset.autoVerified = '';
+      const editPickerEl = document.getElementById('modalPriceUnitPicker');
+      if (editPickerEl) editPickerEl.style.display = 'none';
+      setFormGuaranteeStatus('lhSh', normalizeGuaranteeStatus(p.lhShStatus, p.lhShOk));
+      setFormGuaranteeStatus('hug', normalizeGuaranteeStatus(p.hugStatus, p.hugOk));
+      updateOfficialPricePreview();
       document.getElementById('formPropMemo').value = p.propMemo || '';
       document.getElementById('formIsBuildingRep').checked = !!p.isBuildingRep;
       document.getElementById('formNeedsSettlement').checked = (p.isPinned === true || p.needsSettlement === true);
@@ -1763,6 +2431,15 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       const isBuildingRep = document.getElementById('formIsBuildingRep').checked;
       const tenantName = document.getElementById('formTenantName').value.trim();
       const tenantPhone = document.getElementById('formTenantPhone').value.trim();
+      const rawOfficialPrice = parseInt(String(document.getElementById('formOfficialPrice').value || '').replace(/[^0-9]/g, ''), 10);
+      if (Number.isFinite(rawOfficialPrice) && rawOfficialPrice >= 10000000) {
+        alert('공시가격은 만원 단위로 입력해 주세요.\n(예: 1억 5,000만원 ➜ 15000)');
+        document.getElementById('formOfficialPrice').focus();
+        return;
+      }
+      const officialPrice = (Number.isFinite(rawOfficialPrice) && rawOfficialPrice > 0) ? rawOfficialPrice : 0;
+      const lhShStatus = normalizeGuaranteeStatus(document.getElementById('formLhShStatus').value, false);
+      const hugStatus = normalizeGuaranteeStatus(document.getElementById('formHugStatus').value, false);
       const propMemo = document.getElementById('formPropMemo').value.trim();
       const needsSettlement = document.getElementById('formNeedsSettlement').checked;
 
@@ -1782,6 +2459,16 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
           p.isBuildingRep = isBuildingRep;
           p.tenantName = tenantName;
           p.tenantPhone = tenantPhone;
+          const prevPrice = Number(p.officialPrice) || 0;
+          const autoVerified = document.getElementById('formOfficialPrice').dataset.autoVerified === 'true';
+          p.officialPrice = officialPrice;
+          if (officialPrice <= 0) {
+            p.officialPriceDate = '';
+          } else if (officialPrice !== prevPrice || !p.officialPriceDate || autoVerified) {
+            p.officialPriceDate = getTodayString();
+          }
+          p.lhShStatus = lhShStatus;
+          p.hugStatus = hugStatus;
           p.propMemo = propMemo;
           if (needsSettlement && !p.pinColor) {
             p.pinColor = 'blue';
@@ -1826,7 +2513,10 @@ const STORAGE_KEY_SETTINGS = 'showing_diary_settings';
       // 신규 물건지 등록
       const newProp = {
         id: 'prop-' + Date.now(),
-        dong, jibun, bDong, ho, building, commonPw, doorPw, ownerName, ownerPhone, isBuildingRep, tenantName, tenantPhone, propMemo,
+        dong, jibun, bDong, ho, building, commonPw, doorPw, ownerName, ownerPhone, isBuildingRep, tenantName, tenantPhone,
+        officialPrice,
+        officialPriceDate: officialPrice > 0 ? getTodayString() : '',
+        lhShStatus, hugStatus, propMemo,
         pinColor: needsSettlement ? 'blue' : '',
         isPinned: needsSettlement,
         needsSettlement
